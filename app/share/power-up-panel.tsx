@@ -10,7 +10,7 @@ import { SourceImportResults } from './source-import-results';
 type Pairing = { deviceId: string; userCode: string; expiresAt: string; apiOrigin: string };
 const sourceNames: Record<string, string> = { codex:'Codex', claude_code:'Claude Code', cursor:'Cursor', gemini_cli:'Gemini CLI', copilot_cli:'Copilot CLI' };
 
-export function PowerUpPanel({ hasCodingEvidence, publicOrigin, accountLogin }: { hasCodingEvidence: boolean; publicOrigin?: string; accountLogin?: string }) {
+export function PowerUpPanel({ hasCodingEvidence, publicEnabled = false, publicOrigin, accountLogin }: { hasCodingEvidence: boolean; publicEnabled?: boolean; publicOrigin?: string; accountLogin?: string }) {
   const router = useRouter();
   const [pairing, setPairing] = useState<Pairing | null>(null);
   const [attemptId, setAttemptId] = useState<string | null>(null);
@@ -118,7 +118,7 @@ export function PowerUpPanel({ hasCodingEvidence, publicOrigin, accountLogin }: 
               : progress?.stage === 'limited' ? 'Activity received. This upload does not include enough recent activity to reveal your full card yet. Your computer is already paired. No need to reconnect. You can use the starter card below while you check your sources.'
               : progress?.stage === 'unknown' ? 'An upload was received, but its activity details are unavailable. Check your card or retry a sync.'
               : claimed ? 'Computer paired. Review and approve the aggregate upload in Terminal. We’re watching for your activity here.'
-              : attemptId ? 'Waiting for Terminal. Keep this page open; your card will appear after activity arrives.' : 'Your card stays private until you choose to publish.'}
+              : attemptId ? 'Waiting for Terminal. Keep this page open; your card will appear after activity arrives.' : publicEnabled ? 'Your profile is public. New synced stats will update your live card.' : 'Your card stays private until you choose to publish.'}
           </div>
           {claimed ? <details className="setup-help" open={progress?.stage === 'empty'}><summary>{progress?.stage === 'empty' ? 'How to find your missing activity' : 'Finished in Terminal, but still waiting?'}</summary><p>Use a supported coding tool on this computer and operating-system account, then retry the upload. Claude web chats are separate from Claude Code history.</p><pre className="setup-command"><code>{syncCommand}</code></pre><button type="button" className="secondary-link" onClick={() => copy(syncCommand, 'Retry command copied. Run it in Terminal; this page will update when activity arrives.')}>Copy retry command</button></details> : null}
         </>}

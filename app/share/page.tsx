@@ -60,7 +60,7 @@ export default async function SharePage({ searchParams }: { searchParams: Promis
       </div>
       {hasCodingEvidence ? <div className="activation-step"><span>{settings?.public_enabled ? 'PUBLIC ●' : 'PRIVATE PREVIEW'}</span><strong>{profile?.archetype.emoji} {profile?.archetype.title}</strong><small>{compactMetric(profile?.lifetimeTokens ?? 0)} tokens · {profile?.providers.length ?? 0} tools · {profile?.currentStreak ?? 0}-day streak</small></div> : null}
     </section>
-    {!hasCodingEvidence || connect === '1' ? <PowerUpPanel hasCodingEvidence={false} accountLogin={user.login} publicOrigin={publicOrigin}/> : null}
+    {!hasCodingEvidence || connect === '1' ? <PowerUpPanel hasCodingEvidence={false} publicEnabled={Boolean(settings?.public_enabled)} accountLogin={user.login} publicOrigin={publicOrigin}/> : null}
     <ShareStage ready={hasCodingEvidence} accountLogin={user.login}>
     <ActivationShare
       publicOrigin={publicOrigin}

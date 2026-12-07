@@ -24,6 +24,12 @@ beforeEach(() => {
 });
 
 describe('direct tool setup', () => {
+  it('explains that adding a computer updates an already-public card', () => {
+    const html = renderToStaticMarkup(React.createElement(PowerUpPanel, { hasCodingEvidence:false, publicEnabled:true, accountLogin:'builder' }));
+    expect(html).toContain('Your profile is public. New synced stats will update your live card.');
+    expect(html).not.toContain('Your card stays private');
+  });
+
   it('replaces setup instructions with a card action after a sync', () => {
     const html = renderToStaticMarkup(React.createElement(PowerUpPanel, { hasCodingEvidence:true, publicOrigin:'https://tokpop.dev' }));
     expect(html).toContain('Your first sync landed');
@@ -50,6 +56,7 @@ describe('direct tool setup', () => {
     expect(html).toContain('@builder');
     expect(html).toContain('No project folder needed');
     expect(html).toContain('Automatic updates are optional');
+    expect(html).toContain('Your card stays private until you choose to publish.');
     expect(html).toContain(`ai-native-profile@${CONNECTOR_VERSION}`);
     expect(html).toContain('Need help or want to inspect first?');
     expect(html).not.toContain('Start from your live card');

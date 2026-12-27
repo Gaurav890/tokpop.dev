@@ -1,3 +1,4 @@
+import { claudeFields } from './activity-v1.mjs';
 import type { Completeness, DailyActivity, MetricName, Provenance, SourceCoverage, SourceSurface } from '@ai-native-profile/schema';
 
 export type AdapterResult = {
@@ -113,11 +114,12 @@ export function parseClaudeStatsCache(value: unknown): AdapterResult {
   for (const [model, usage] of Object.entries(input.modelUsage ?? {})) {
     seenModels.add(model);
     const weights = weightsByModel.get(model)?.size ? weightsByModel.get(model)! : activityWeights;
+    const raw = claudeFields(usage, true);
     const values = {
-      input: safeCount(usage.inputTokens ?? usage.input_tokens),
-      output: safeCount(usage.outputTokens ?? usage.output_tokens),
-      cacheCreation: safeCount(usage.cacheCreationInputTokens ?? usage.cache_creation_input_tokens),
-      cacheRead: safeCount(usage.cacheReadInputTokens ?? usage.cache_read_input_tokens),
+      input: safeCount(raw.inputTokens),
+      output: safeCount(raw.outputTokens),
+      cacheCreation: safeCount(raw.cacheCreationInputTokens),
+      cacheRead: safeCount(raw.cacheReadInputTokens),
     };
     const allocations = {
       input: allocate(values.input, weights),

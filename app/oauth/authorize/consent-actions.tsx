@@ -2,15 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 
-type ConsentActionsProps = {
-  clientId: string;
-  redirectUri: string;
-  state: string;
-  codeChallenge: string;
-  scope: string;
-};
-
-export function ConsentActions({ clientId, redirectUri, state, codeChallenge, scope }: ConsentActionsProps) {
+export function ConsentActions({ consent }: { consent: string }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
 
@@ -40,11 +32,7 @@ export function ConsentActions({ clientId, redirectUri, state, codeChallenge, sc
   }
 
   return <form className="consent-actions" method="post" action="/oauth/authorize/decision" onSubmit={submit}>
-    <input type="hidden" name="client_id" value={clientId}/>
-    <input type="hidden" name="redirect_uri" value={redirectUri}/>
-    <input type="hidden" name="state" value={state}/>
-    <input type="hidden" name="code_challenge" value={codeChallenge}/>
-    <input type="hidden" name="scope" value={scope}/>
+    <input type="hidden" name="consent" value={consent}/>
     <button className="primary-button" name="decision" value="approve" disabled={pending}>{pending ? 'Connecting…' : 'Allow connection'}</button>
     <button className="text-button" name="decision" value="deny" disabled={pending}>Cancel</button>
     {error ? <p className="consent-error" role="alert">{error}</p> : null}

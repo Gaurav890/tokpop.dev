@@ -1,0 +1,7 @@
+{
+  "name": "@tokpop/usage-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.mjs", "./activity-v1": "./src/activity-v1.mjs" }
+}

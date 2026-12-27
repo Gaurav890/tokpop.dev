@@ -1,7 +1,9 @@
-import { bigint, index, integer, pgTable, text, uniqueIndex } from 'drizzle-orm/pg-core';
+import { bigint, index, integer, pgTable, text, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 export const users = pgTable('users', {
   id: text('id').primaryKey(),
+  generation: uuid('account_generation').defaultRandom().notNull(),
+  settingsRevision: integer('settings_revision').default(1).notNull(),
   githubId: text('github_id').notNull().unique(),
   githubLogin: text('github_login').notNull().unique(),
   displayName: text('display_name').notNull(),
@@ -13,7 +15,7 @@ export const users = pgTable('users', {
   storageMode: text('storage_mode', { enum: ['managed', 'github'] }).notNull().default('managed'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
-});
+}, (t) => [unique('users_identity_generation').on(t.id, t.generation)]);
 
 export const devices = pgTable('devices', {
   id: text('id').primaryKey(),
@@ -92,6 +94,7 @@ export const mcpEvents = pgTable('mcp_events', {
 }, (table) => [index('idx_mcp_events_user_observed').on(table.userId, table.observedAt)]);
 
 export const oauthCodes = pgTable('oauth_codes', {
+  generation: uuid('account_generation'),
   codeHash: text('code_hash').primaryKey(),
   userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   clientId: text('client_id').notNull(),
@@ -103,6 +106,7 @@ export const oauthCodes = pgTable('oauth_codes', {
 });
 
 export const oauthTokens = pgTable('oauth_tokens', {
+  generation: uuid('account_generation'),
   tokenHash: text('token_hash').primaryKey(),
   userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   scope: text('scope').notNull(),

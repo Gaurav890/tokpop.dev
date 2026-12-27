@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
-import { currentGitHubUser } from '../../../../lib/auth';
+import { cookies } from 'next/headers';
+import { resolveAccountSession, verifySession, sessionCookieName } from '../../../../lib/auth';
 
 export async function GET() {
-  const user = await currentGitHubUser();
-  return NextResponse.json({ authenticated: Boolean(user), user });
+  const user = await resolveAccountSession(await verifySession((await cookies()).get(sessionCookieName)?.value));
+  return NextResponse.json({ authenticated: Boolean(user), user }, { headers: { 'cache-control': 'private, no-store' } });
 }

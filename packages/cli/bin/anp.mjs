@@ -13,7 +13,7 @@ import { discoverLocalDataFiles } from '../src/file-discovery.mjs';
 import { openApprovalBrowser } from '../src/open-browser.mjs';
 import { collectUsage, localUsageRoots, readLocalUsage } from '../src/codex-usage.mjs';
 
-const VERSION = '0.2.3';
+const VERSION = '0.2.4';
 const DEFAULT_API_URL = 'https://tokpop.dev';
 const packageRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const configDir = join(homedir(), '.config', 'ai-native-profile');

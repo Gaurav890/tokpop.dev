@@ -1,0 +1,35 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`emits the canonical registry add, update and removal from npm lock v2 1`] = `
+{
+  "artifact": {
+    "closure_digest": "df32fa7e448bb3e95add93165770586d08f6854e331a6730e62ede96c2668637",
+    "integrity": "sha512-GBtUBOQSdeM7yYvLDcm98SKka5W9hwG1Ac6XQlhVzMjK7mqeRu9BXkzf4JU+HyTKsTUZAaznuWKD8N0xvBBsPg==",
+    "name": "parser-a",
+    "patch_digest": null,
+    "peer_context": null,
+    "registry": "https://registry.example.invalid/",
+    "source": "registry",
+    "version": "3.1.0",
+  },
+  "scope": "dependencies",
+  "specifier": "^3.1.0",
+}
+`;
+
+exports[`emits the canonical registry add, update and removal from npm lock v3 1`] = `
+{
+  "artifact": {
+    "closure_digest": "df32fa7e448bb3e95add93165770586d08f6854e331a6730e62ede96c2668637",
+    "integrity": "sha512-GBtUBOQSdeM7yYvLDcm98SKka5W9hwG1Ac6XQlhVzMjK7mqeRu9BXkzf4JU+HyTKsTUZAaznuWKD8N0xvBBsPg==",
+    "name": "parser-a",
+    "patch_digest": null,
+    "peer_context": null,
+    "registry": "https://registry.example.invalid/",
+    "source": "registry",
+    "version": "3.1.0",
+  },
+  "scope": "dependencies",
+  "specifier": "^3.1.0",
+}
+`;

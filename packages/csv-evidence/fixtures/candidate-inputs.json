@@ -1,0 +1,29 @@
+{
+  "schema": "csv.inputs.v1",
+  "adapter": "a5cf924762873b4bb195a238645fd2185ffb8cf660ecdebd244bf797aa8d8e03",
+  "verifier": "dd63fb5020a883ddb44674291bd4f26d181630ed1dda86675145ee69433b0ec4",
+  "options": "8353f38fc8e2c04c78cedbb9f8d98d05e5031d06a2c5f125404b301ec47ae9a9",
+  "artifacts": [
+    {
+      "name": "@fast-csv/parse",
+      "version": "5.0.5",
+      "registry": "https://registry.npmjs.org/",
+      "integrity": "sha512-M0IbaXZDbxfOnpVE5Kps/a6FGlILLhtLsvWd9qNH3d2TxNnpbNkFf3KD26OmJX6MHq7PdQAl5htStDwnuwHx6w==",
+      "closure": "ac126ed38f0621ff31691b015443beb9dcefd94a6746e36b81a19a5129273c1b"
+    },
+    {
+      "name": "csv-parse",
+      "version": "6.1.0",
+      "registry": "https://registry.npmjs.org/",
+      "integrity": "sha512-CEE+jwpgLn+MmtCpVcPtiCZpVtB6Z2OKPTr34pycYYoL7sxdOkXDdQ4lRiw6ioC0q6BLqhc6cKweCVvral8yhw==",
+      "closure": "5cc5b0b014488f5615ed481d6db37d0b7a4ce36d372f2fc2e239110e9631055c"
+    },
+    {
+      "name": "papaparse",
+      "version": "5.5.3",
+      "registry": "https://registry.npmjs.org/",
+      "integrity": "sha512-5QvjGxYVjxO59MGU2lHVYpRWBBtKHnlIAcSe1uNFCkkptUh63NFRj0FJQm7nR67puEruUci/ZkjmEFrjCAyP4A==",
+      "closure": "ca274461e8d5e6c7e4dd0f21ea3be8a19b1e6eab93ebcfd65b72aae2154cea57"
+    }
+  ]
+}

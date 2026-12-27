@@ -23,7 +23,8 @@
     "db:migrate": "node --env-file-if-exists=.env --env-file-if-exists=.env.local db/release/migrate.mjs",
     "test:app": "vitest run app",
     "test:postgres": "vitest run --config vitest.postgres.config.ts",
-    "test:contracts": "vitest run packages/decision-contracts"
+    "test:contracts": "vitest run packages/decision-contracts",
+    "test:evidence": "vitest run packages/csv-evidence"
   },
   "dependencies": {
     "@ai-native-profile/adapters": "workspace:*",

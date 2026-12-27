@@ -1,0 +1,13 @@
+{
+  "name": "@tokpop/dependency-diff",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": {
+    "@tokpop/decision-contracts": "workspace:*",
+    "js-yaml": "4.3.2",
+    "picomatch": "4.0.7",
+    "semver": "7.8.6"
+  }
+}

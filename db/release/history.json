@@ -16,5 +16,14 @@
       "14311049d63f9124763de954dde08d441581a117f719314aec35158f65479a91",
       "ee389f67ee155c354a78f25a893f637ee72f6fe09b5df7191328caceec314b51"
     ]
+  },
+  {
+    "tag": "0002_tenant_authority",
+    "when": 1798353719215,
+    "hash": "e62fcc3f10fe290f389c891f75b6121fda5ef24ff49cf6af8aff230a114e3fad",
+    "layouts": [
+      "2d6854dc344c33faaf7d7b9e3ab5711a0fb5755d791bc99b01ee71287a062a80",
+      "a362bd64d238b2cebaa348b9eaaa103addd550b051daac6065f702e39b11ceb7"
+    ]
   }
 ]

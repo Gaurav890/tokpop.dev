@@ -92,6 +92,7 @@ function run(command, args, { allowFailure = false, runner = spawnSync } = {}) {
 function installCollectorBundle({ sourceRoot, collectorRoot }) {
   const files = [
     ['bin/anp.mjs', 'bin/anp.mjs'],
+    ['src/activity-v1.mjs', 'src/activity-v1.mjs'],
     ['src/background-sync.mjs', 'src/background-sync.mjs'],
     ['src/claude-usage.mjs', 'src/claude-usage.mjs'],
     ['src/codex-executable.mjs', 'src/codex-executable.mjs'],

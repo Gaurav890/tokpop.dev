@@ -19,9 +19,37 @@ The first delivery covers D01, D02, D03 and M01. The reference is the v3 PRD dat
 - [x] D03 — [Decision contract and acceptance matrix](docs/admission/contract.md). Strict decision, change and admission parsers and eleven contract tests pass on the versioned synthetic vectors.
 - [x] M01 — [Metering contract, error catalog and data map](docs/metering/contract.md). Versioned schemas and synthetic replay cover duplicate events, corrections, attempts, partial data, subscription scope and independent delivery proof. The data map is ready for owner review. Live adapter certification belongs to M03 and M12.
 
-The next dependency-ready orders are D04 (layout), D05 (tenant and grant foundations), D06 and D07 (lockfile readers), D08 (CSV evidence) and M02 (shared usage core). The M01 data-map review is still open.
+First delivery committed locally as `c5cc95a`. The M01 data-map review is still open.
 
-## Validation record
+## Second delivery
+
+- [x] D04 — Moved the activity dashboard and sidebar into reusable UI components, retained the card homepage at /card, and reserved disabled decision routes. All 17 focused navigation, route and dashboard tests passed.
+- [x] D05 — Added tenant memberships, repository-bound grants, row policies and independent audit events. Personal consent is server-bound and single-use. All 18 disposable PostgreSQL tests passed, including cross-tenant access, installation generations, concurrent redemption, concurrent owner deletion, revision and stale-session checks.
+- [x] D06 — Added the npm v2/v3 manifest and lock reader. Five focused npm tests passed, including canonical add/remove snapshots, lock-only updates, unclassified lock movement, origin and closure changes, and missing or ambiguous locks.
+- [x] D07 — Verified a frozen Tokpop workspace with 93 reachable packages, link isolation, the peer-qualified next identity, overrides, patch bytes, importer membership and lock-only fflate movement. Four pnpm tests and five npm tests passed, including byte-for-byte agreement between equivalent tree representations. [Reader contract](docs/admission/dependency-diff.md).
+- [x] D08 implementation — Froze 100 original parent cases with 20 restricted bodies. All 11 evidence checks passed with the restricted partition supplied. Three pinned candidate adapters also ran the 80 public parents three times each. Independent human review, corpus independence approval and production qualification remain open. [Suite and custody](docs/admission/csv-evidence.md).
+- [x] M02 — Extracted counter projection, daily compatibility, sealed-event deduplication, deltas and decimal valuation. The locally packed 0.2.4 candidate and copied scheduler reproduced the frozen 0.2.3 activity batch apart from the release version. The hosted install command remains pinned to 0.2.3.
+
+## Second-delivery verification
+
+The complete suite ran from a clean source copy on Node 22.13.0 and pnpm 9.15.9. All test records, user sessions and database instances were synthetic.
+
+| Check | Result |
+| --- | --- |
+| `pnpm install --offline --frozen-lockfile` | Passed for all ten workspace projects |
+| `pnpm test` | 327 passed across 54 files |
+| `pnpm test:postgres` on PostgreSQL 15.14 | 18 passed. Both historic layouts and a fresh database reached the same release. A restricted role enforced tenant isolation. |
+| `pnpm db:migrate` and `pnpm exec drizzle-kit check` | All three migrations applied to a fresh browser-test database. Snapshot metadata passed. |
+| `pnpm test:app --reporter=json` | The CI assertion found exactly one passed discovery sentinel |
+| `pnpm test:evidence` with `TOKPOP_CSV_HOLDOUTS` | 11 passed. Verified all 100 frozen parent commitments and the pinned candidate inputs. Candidate smoke testing used public inputs only. |
+| `node packages/usage-core/build-collector.mjs --check` | Both distributable daily modules match the canonical source. The 0.2.3 archive from `c5cc95a` and the local 0.2.4 candidate each passed the installed-package and scheduler test. |
+| `pnpm typecheck`, `pnpm build`, and `pnpm audit --prod --audit-level=moderate` | Passed. The local production build generated 41 static pages. |
+| `pnpm lint` | Zero errors and one existing internal-navigation warning at `app/settings/privacy/settings-form.tsx` |
+| Chromium against the loopback build | Guest and member dashboards, /card, five disabled routes, legacy MCP, mobile settings, scope-specific consent, one successful concurrent token exchange, and stale-session handling passed. External browser requests were blocked. |
+
+Outstanding acceptance includes independent review of the CSV parents and their provenance, owner review of the metering data map, hosted CI and a restored-production database rehearsal. Source-ready follow-on orders are D09 (evidence worker), D10 (policy), D15 (installation foundations), M03 (dedicated readers) and M04 (run intake). Evidence publication depends on independent review and worker isolation.
+
+## First-delivery verification
 
 Release checks ran on a clean source copy with Node 22.13.0 and pnpm 9.15.9. The copied source includes the delivery diff and excludes unrelated local exports. The CI PostgreSQL service is pinned to the same 15.14 engine exercised locally. Hosted Actions and production environment checks remain pending.
 
@@ -45,11 +73,6 @@ The handoff stays outside the repository. New decision and metering code has no 
 
 | Order | Deliverable | Prerequisites |
 | --- | --- | --- |
-| D04 | Activity layout and disabled decision routes | D01 |
-| D05 | Tenants, grants, audit and identity binding | D02 |
-| D06 | npm v2/v3 direct dependency diff | D03 |
-| D07 | pnpm 9 importer and workspace diff | D03 |
-| D08 | Independent CSV suite and grader | D03 |
 | D09 | Isolated evidence worker and release | D02, D08 |
 | D10 | Policy publication and simulation | D03, D05 |
 | D11 | Selection, admission and replay | D03, D10 |
@@ -70,7 +93,6 @@ The handoff stays outside the repository. New decision and metering code has no 
 | D26 | Consented preview cohort | D17, D18, D22, D24 |
 | D27 | Owner-authorized paid canaries | D20, D23, D25, D26, M12 |
 | D28 | GA evidence review | D27 |
-| M02 | Shared usage core and v1 parity | M01 |
 | M03 | Dedicated source readers | M02 |
 | M04 | Run intake, grants and storage | M01, D05 |
 | M05 | Local run commands and consent | M03, M04, D13 |

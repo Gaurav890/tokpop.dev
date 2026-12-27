@@ -1,11 +1,11 @@
 {
   "name": "ai-native-profile",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Privacy-first collector for AI Native Profile",
   "license": "MIT",
   "type": "module",
   "bin": { "anp": "bin/anp.mjs", "ai-native-profile": "bin/anp.mjs" },
-  "files": ["bin", "src/background-sync.mjs", "src/codex-app-server.ts", "src/codex-executable.mjs", "src/codex-usage.mjs", "src/claude-usage.mjs", "src/file-discovery.mjs", "src/open-browser.mjs", "README.md"],
+  "files": ["bin", "src/activity-v1.mjs", "src/background-sync.mjs", "src/codex-app-server.ts", "src/codex-executable.mjs", "src/codex-usage.mjs", "src/claude-usage.mjs", "src/file-discovery.mjs", "src/open-browser.mjs", "README.md"],
   "engines": { "node": ">=22.13.0" },
   "repository": {
     "type": "git",

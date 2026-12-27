@@ -26,6 +26,7 @@ const nextConfig: NextConfig = {
         { source: '/mcp/:path*', destination: `${backendUrl}/mcp/:path*` },
         { source: '/oauth/token', destination: `${backendUrl}/oauth/token` },
         { source: '/oauth/register', destination: `${backendUrl}/oauth/register` },
+        { source: '/oauth/authorize', destination: `${backendUrl}/oauth/authorize` },
         { source: '/oauth/authorize/decision', destination: `${backendUrl}/oauth/authorize/decision` },
       ],
       afterFiles: [],

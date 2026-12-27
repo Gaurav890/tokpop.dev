@@ -1,0 +1,14 @@
+{
+  "name": "fixture-root",
+  "private": true,
+  "packageManager": "pnpm@9.15.9",
+  "dependencies": {
+    "fflate": "^0.8.3",
+    "next": "16.4.5"
+  },
+  "pnpm": {
+    "overrides": {
+      "@esbuild-kit/core-utils>esbuild": "0.25.12"
+    }
+  }
+}

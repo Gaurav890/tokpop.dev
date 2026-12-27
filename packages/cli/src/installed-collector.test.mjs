@@ -12,15 +12,16 @@ const cli = fileURLToPath(new URL('../', import.meta.url));
 const fixtures = join(cli, 'test-fixtures', 'parity');
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
 
-it('installs the frozen archive and syncs the same signed daily batch from the scheduled copy', async () => {
+it('installs the candidate archive and syncs the same signed daily batch from the scheduled copy', async () => {
   const root = mkdtempSync(join(tmpdir(), 'collector-parity-'));
   try {
     const manifest = readJson(join(fixtures, 'manifest.json'));
     const npmEnv = { ...process.env, npm_config_cache: join(root, 'cache'), npm_config_offline: 'true' };
     const npm = (args, cwd) => execFileSync('npm', args, { cwd, env: npmEnv, encoding: 'utf8' });
     const [packed] = JSON.parse(npm(['pack', '--ignore-scripts', '--json', '--pack-destination', root], cli));
-    expect(packed.version).toBe(manifest.version);
-    expect(packed.files.map(({ path }) => path).sort()).toEqual(manifest.archive);
+    expect(manifest.version).toBe('0.2.3');
+    expect(packed.version).toBe('0.2.4');
+    expect(packed.files.map(({ path }) => path).sort()).toEqual([...manifest.archive, 'src/activity-v1.mjs'].sort());
     writeFileSync(join(root, 'package.json'), '{"private":true}');
     npm(['install', '--ignore-scripts', '--no-audit', '--no-fund', join(root, packed.filename)], root);
     const installed = join(root, 'node_modules', packed.name);
@@ -46,7 +47,7 @@ it('installs the frozen archive and syncs the same signed daily batch from the s
     const { collectorRoot, serviceDefinition } = backgroundSyncPaths({ homeDir: home, platform: 'linux' });
     const files = readdirSync(collectorRoot, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
       .map((entry) => join(entry.parentPath, entry.name).slice(collectorRoot.length + 1)).sort();
-    expect(files).toEqual(manifest.background);
+    expect(files).toEqual([...manifest.background, 'src/activity-v1.mjs'].sort());
     const scheduledBin = join(collectorRoot, 'bin/anp.mjs');
     expect(readFileSync(serviceDefinition, 'utf8')).toContain(`"${scheduledBin}" sync --background`);
     run(scheduledBin, ['sync', '--background']);
@@ -57,7 +58,7 @@ it('installs the frozen archive and syncs the same signed daily batch from the s
       expect(JSON.stringify(batch)).not.toContain('private-fixture-sentinel');
       const stable = { ...batch, batchId: '<id>', generatedAt: '<time>', signature: '<signature>',
         coverage: batch.coverage.map((row) => ({ ...row, lastSyncedAt: '<time>' })) };
-      expect(stable).toEqual(readJson(join(fixtures, 'daily.json')));
+      expect(stable).toEqual({ ...readJson(join(fixtures, 'daily.json')), collectorVersion: packed.version });
     }
   } finally {
     rmSync(root, { recursive: true, force: true });

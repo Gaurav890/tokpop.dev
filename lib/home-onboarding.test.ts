@@ -5,7 +5,7 @@ import { COLLECTOR_PREVIEW_COMMAND, CONNECTOR_VERSION } from './collector-comman
 import { SiteHeader } from '../app/ui/site-header';
 import { SiteFooter } from '../app/ui/site-footer';
 import type { GitHubSession } from './auth';
-import collectorPackage from '../packages/cli/package.json';
+import releasedCollector from '../packages/cli/test-fixtures/parity/manifest.json';
 
 const mocks = vi.hoisted(() => ({ currentUser: vi.fn() }));
 vi.mock('./auth', () => ({ currentGitHubUser: mocks.currentUser }));
@@ -20,7 +20,7 @@ describe('low-friction, inspectable onboarding', () => {
   it('shows the collector preview without making it a required sign-in step', async () => {
     const html = renderToStaticMarkup(await Home());
     expect(html).toContain(COLLECTOR_PREVIEW_COMMAND);
-    expect(CONNECTOR_VERSION).toBe(collectorPackage.version);
+    expect(CONNECTOR_VERSION).toBe(releasedCollector.version);
     expect(COLLECTOR_PREVIEW_COMMAND).toContain('-- ai-native-profile preview');
     expect(html).toContain('This optional command uploads nothing to tokpop');
     expect(html).toContain('retained local token records as a fallback');

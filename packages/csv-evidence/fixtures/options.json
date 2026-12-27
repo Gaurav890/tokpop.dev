@@ -1,0 +1,13 @@
+{
+  "schema": "csv.options.v1",
+  "task": "csv.parse@1",
+  "encoding": "utf-8",
+  "delimiter": ",",
+  "quote": "\"",
+  "header": "unique_nonempty",
+  "typing": "strings",
+  "max_bytes": 131072,
+  "max_rows": 4096,
+  "max_columns": 512,
+  "max_chunks": 2048
+}

@@ -1,6 +1,6 @@
 import { currentGitHubUser } from '../../lib/auth';
 import { getPrivateProfile } from '../../lib/profile';
-import { DashboardDemo } from '../page';
+import { DashboardDemo } from '../ui/activity-dashboard';
 import { SiteHeader } from '../ui/site-header';
 import Link from '../ui/native-link';
 

@@ -1,0 +1,106 @@
+import Link from './native-link';
+import Image from 'next/image';
+import { currentGitHubUser } from '../../lib/auth';
+import { SiteHeader } from './site-header';
+import { SiteFooter } from './site-footer';
+import { COLLECTOR_PREVIEW_COMMAND } from '../../lib/collector-command';
+
+const supportedSources = [
+  { id: 'codex', label: 'Codex' },
+  { id: 'claude', label: 'Claude Code' },
+  { id: 'cursor', label: 'Cursor' },
+  { id: 'gemini', label: 'Gemini CLI' },
+  { id: 'copilot', label: 'Copilot CLI' },
+  { id: 'github', label: 'GitHub' },
+] as const;
+
+function SourceLogo({ source }: { source: typeof supportedSources[number]['id'] }) {
+  if (source === 'codex') return <svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" strokeWidth="2.25"><ellipse cx="16" cy="9.5" rx="5.5" ry="8"/><ellipse cx="16" cy="22.5" rx="5.5" ry="8"/><ellipse cx="10.4" cy="12.8" rx="5.5" ry="8" transform="rotate(-60 10.4 12.8)"/><ellipse cx="21.6" cy="19.2" rx="5.5" ry="8" transform="rotate(-60 21.6 19.2)"/><ellipse cx="21.6" cy="12.8" rx="5.5" ry="8" transform="rotate(60 21.6 12.8)"/><ellipse cx="10.4" cy="19.2" rx="5.5" ry="8" transform="rotate(60 10.4 19.2)"/></g></svg>;
+  if (source === 'claude') return <svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2.7"><path d="M16 3v26M3 16h26M6.8 6.8l18.4 18.4M25.2 6.8L6.8 25.2"/><path d="M10.6 3.9l10.8 24.2M28.1 10.6L3.9 21.4M21.4 3.9L10.6 28.1M28.1 21.4L3.9 10.6"/></g></svg>;
+  if (source === 'cursor') return <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M5 3.5 27 16 16 18.7 10.2 29z"/><path fill="none" stroke="white" strokeLinejoin="round" strokeWidth="2" d="m8.5 7 14.7 8.4-8.6 2.1-4.4 7.7z"/></svg>;
+  if (source === 'gemini') return <svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="gemini-gradient" x1="4" y1="28" x2="28" y2="4"><stop stopColor="#3676f8"/><stop offset=".52" stopColor="#8a69ee"/><stop offset="1" stopColor="#ed70a8"/></linearGradient></defs><path fill="url(#gemini-gradient)" d="M16 2c.9 7.8 6.2 13.1 14 14-7.8.9-13.1 6.2-14 14C15.1 22.2 9.8 16.9 2 16c7.8-.9 13.1-6.2 14-14Z"/></svg>;
+  if (source === 'copilot') return <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M8.2 8.7 5 5.3l1.8-1.8 4 3.1A15 15 0 0 1 16 5.7c1.9 0 3.7.3 5.2.9l4-3.1L27 5.3l-3.2 3.4c2 1.7 3.2 4 3.2 6.7v5.1c0 4.5-4.9 8.1-11 8.1s-11-3.6-11-8.1v-5.1c0-2.7 1.2-5 3.2-6.7Z"/><path fill="#fff" d="M8.2 15.2c0-3 3.5-5.3 7.8-5.3s7.8 2.3 7.8 5.3v4.6c0 3-3.5 5.3-7.8 5.3s-7.8-2.3-7.8-5.3v-4.6Z"/><circle cx="12.7" cy="17" r="1.7"/><circle cx="19.3" cy="17" r="1.7"/><path fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="1.5" d="M12.3 21c2.5 1.5 4.9 1.5 7.4 0"/></svg>;
+  return <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" fillRule="evenodd" d="M16 3.2A12.8 12.8 0 0 0 12 28c.6.1.8-.3.8-.6v-2.5c-3.4.7-4.1-1.4-4.1-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.4-5.5-6.1 0-1.3.5-2.4 1.2-3.3-.1-.3-.5-1.6.1-3.3 0 0 1-.3 3.5 1.3a12 12 0 0 1 6.4 0c2.4-1.6 3.5-1.3 3.5-1.3.6 1.7.2 3 .1 3.3.8.9 1.2 2 1.2 3.3 0 4.8-2.9 5.8-5.6 6.1.4.4.8 1.1.8 2.2v3.9c0 .4.2.7.8.6A12.8 12.8 0 0 0 16 3.2Z" clipRule="evenodd"/></svg>;
+}
+
+export default async function CardHome() {
+  const user = await currentGitHubUser();
+  const cardHref = user ? '/share?onboarding=1' : `/api/auth/github/start?return_to=${encodeURIComponent('/share?onboarding=1')}`;
+  return <main className="marketing-page home-page">
+    <SiteHeader user={user}/>
+    <section className="home-stage">
+      <div className="home-stage-copy">
+        <p className="eyebrow">Your build has a personality.</p>
+        <h1>What kind of<br/><span>AI builder are you?</span></h1>
+        <p>Turn your coding activity into a builder card with its own personality. See your tool stats, keep your streak going, and share your progress.</p>
+        <Link className="home-conversion-button home-main-action" href={cardHref}>{user ? 'Open my card' : 'Reveal my builder card'} <span>→</span></Link>
+        <p className="home-setup-promise">GitHub sign-in → one command on your computer → your real card.</p>
+        <div className="home-conversion-trust"><span>Private until you publish</span><span>No prompts or code</span></div>
+      </div>
+
+      <div className="home-card-drop">
+        <div className="home-card-head"><span>LIVE DEMO · CLICK TO MAKE YOURS</span><b>FLEX MODE ON ⚡</b></div>
+        <Link href={cardHref} aria-label="Make your own live AI build card">
+          <Image src="/api/v1/cards/demo?theme=dark" width={640} height={252} unoptimized priority alt="Example live AI build card"/>
+        </Link>
+        <p>Add it to your README once. New syncs update the same card, and visitors can click to make their own.</p>
+      </div>
+
+      <aside className="home-conversion-card home-how-it-works">
+        <p className="eyebrow">Start free</p>
+        <h2>Connect. Reveal. Make it yours.</h2>
+        <p className="home-conversion-intro">Sign in with GitHub, connect your tools, and watch your own card appear. Sharing is always your choice.</p>
+        <ol>
+          <li><span>01</span><div><strong>Claim it with GitHub</strong><small>Your own private workspace. No public profile yet.</small></div></li>
+          <li><span>02</span><div><strong>Power up your stats</strong><small>One command finds supported coding tools.</small></div></li>
+          <li><span>03</span><div><strong>Reveal. Download. Flex.</strong><small>A live README banner or a social image. Your call.</small></div></li>
+        </ol>
+      </aside>
+    </section>
+    <section className="personality-preview" aria-label="Example builder personalities">
+      <div><p className="eyebrow">Different habits. Different energy.</p><h2>There’s more than one way to build.</h2><p>These are example personalities. Your recorded activity shapes yours; token volume does not choose your title.</p></div>
+      <ul><li><span aria-hidden="true">✨</span><strong>Pocket Spark</strong><p>Every build story starts somewhere.</p></li><li><span aria-hidden="true">🐉</span><strong>Streak Dragon</strong><p>You keep showing up.</p></li><li><span aria-hidden="true">🧭</span><strong>Tool Scout</strong><p>You like a little variety in your loadout.</p></li></ul>
+    </section>
+    <section className="supported-strip" aria-label="Supported coding sources">
+      <span>WORKS WITH</span>
+      <ul>{supportedSources.map((source) => <li key={source.id} className={`source-logo source-logo-${source.id}`}><span className="source-logo-mark"><SourceLogo source={source.id}/></span><strong>{source.label}</strong></li>)}</ul>
+    </section>
+    <section className="home-collector" aria-labelledby="collector-heading">
+      <div>
+        <p className="eyebrow">Your computer. Your call.</p>
+        <h2 id="collector-heading">See what you’re connecting.</h2>
+        <p>After sign-in, we give you a personal connection command. It finds supported tools, asks before the first upload, and offers background updates every 15 minutes while your computer is awake and online.</p>
+        <p>Preview the stats in Terminal before connecting. This optional command uploads nothing to tokpop. Requires Node.js 22.13 or newer.</p>
+      </div>
+      <div className="home-collector-inspect">
+        <span className="eyebrow">Optional · preview before connecting</span>
+        <pre tabIndex={0} aria-label="Collector preview command"><code>{COLLECTOR_PREVIEW_COMMAND}</code></pre>
+        <p>npm downloads and runs the open-source collector. Your existing tool sign-ins stay with those tools.</p>
+        <details>
+          <summary>What does it read?</summary>
+          <ul>
+            <li><strong>Codex:</strong> account usage through its local App Server when available, with retained local token records as a fallback.</li>
+            <li><strong>Claude Code:</strong> usage fields in <code>~/.claude/projects</code> and <code>~/.claude/stats-cache.json</code>.</li>
+            <li><strong>Cursor:</strong> local session metadata in <code>state.vscdb</code>, not token totals.</li>
+            <li><strong>Gemini CLI / Copilot CLI:</strong> retained activity in <code>~/.gemini/tmp</code> and <code>~/.copilot/session-state</code>, not token totals.</li>
+          </ul>
+          <p>Local history may be incomplete. Uploads contain aggregate stats and coverage details. Prompts, responses, code, file paths, and repository names stay on your computer. Background scheduling is supported on macOS and Linux.</p>
+          <a href="https://github.com/Gaurav890/tokpop.dev/tree/main/packages/cli" target="_blank" rel="noreferrer">Inspect the collector and full source paths ↗</a>
+        </details>
+      </div>
+    </section>
+    <section className="home-flex-reasons">
+      <div className="home-flex-heading"><p className="eyebrow">More than a badge</p><h2>Show the build. Show the receipts. Keep it fun.</h2></div>
+      <div className="home-flex-grid">
+        <article><span>🔥</span><small>THE FLEX</small><h3>A live card worth putting in your README.</h3><p>Your alter ego, tools, tokens, streak, and level in one collectible drop.</p></article>
+        <article><span>🔎</span><small>THE RECEIPTS</small><h3>See where your stats came from.</h3><p>Explore reported tokens by tool and day, with coverage limits shown alongside them.</p></article>
+        <article><span>⚡</span><small>YOUR RHYTHM</small><h3>Build a streak. Find your alter ego.</h3><p>Share your card whenever you’re ready. The optional leaderboard needs 30 covered coding days; eligible history from your tools counts. Token volume never raises your level.</p></article>
+      </div>
+    </section>
+    <section className="home-final-conversion">
+      <div><span aria-hidden="true">⚡</span><p className="eyebrow">Ready player one</p><h2>What&apos;s your build alter ego?</h2></div>
+      <Link className="home-conversion-button" href={cardHref}>{user ? 'Open my card' : 'Reveal my builder card'} <span>→</span></Link>
+    </section>
+    <SiteFooter/>
+  </main>;
+}

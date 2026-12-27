@@ -3,8 +3,7 @@ import { basename, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { discoverLocalDataFiles } from './file-discovery.mjs';
 
-const count = (value) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
-const instant = (value) => typeof value === 'string' && Number.isFinite(Date.parse(value)) ? Date.parse(value) : null;
+import { dailyCodexSample, dailyCodexDelta, instant } from './activity-v1.mjs';
 
 export function localUsageRoots(home, env = process.env) {
   const root = env.CODEX_HOME || join(home, '.codex');
@@ -21,12 +20,9 @@ export function addUsageEvent(accumulator, file, event) {
     file.started = instant(event.payload?.timestamp);
     return;
   }
-  if (event?.type !== 'event_msg' || event.payload?.type !== 'token_count') return;
-  const info = event.payload.info;
-  if (!info) return;
-  const time = instant(event.timestamp);
-  const total = count(info.total_token_usage?.total_tokens);
-  const last = count(info.last_token_usage?.total_tokens);
+  const sample = dailyCodexSample(event);
+  if (!sample) return;
+  const { time, total, last } = sample;
   if (time === null || total === null) { accumulator.skipped += 1; return; }
   // Keep only usage counters; message content and filesystem paths never enter the payload.
   const session = accumulator.sessions.get(file.id) ?? new Map();
@@ -41,8 +37,7 @@ export function finalizeUsage(accumulator) {
     for (const event of [...session.values()].sort((a, b) => a.time - b.time || a.total - b.total)) {
       // First snapshots may include unretained or forked history. Count only the last
       // recorded request until we have a baseline. Repeated snapshots contribute zero.
-      let delta = previous === null ? event.last : event.total - previous;
-      if (delta !== null && delta < 0) delta = event.last;
+      const delta = dailyCodexDelta(previous, event.total, event.last);
       previous = event.total;
       if (event.inherited || delta === null || delta <= 0) continue;
       const date = new Date(event.time).toISOString().slice(0, 10);

@@ -47,3 +47,9 @@ The catalog passed to replay is an explicit input. This delivery qualifies synth
 | 429 | `QUOTA` | Retry with the original key after the service-supplied interval |
 
 `pnpm test:contracts` checks the failed attempt ($0.46), repair ($0.26), combined 270,000 tokens and $0.72 estimate. Independent simulated statements can establish $0.72 actual. Removing both the first usage event and its line leaves 110,000 known tokens, $0.30 known charges and a null total. These are illustrative fixtures. Live capture, authenticated proof ingest, rate catalogs, billing imports and cohort publication belong to later work orders.
+
+## Shared counter projection
+
+M02 adds `packages/usage-core`. Its pure projections accept one record and its local binding. They expose counter presence, a local identity, a model key and finality. `meterUnits` maps the result into the M01 wire shape. `delta` withholds reset ranges and `deduplicate` retains one consistent final request. `valueAtRate` applies explicit modeled decimal rates per million units with an API billing basis. It starts no reader and assigns no matched charge.
+
+The legacy collector and the adapter package each ship a generated daily compatibility module. Rebuild it with `node packages/usage-core/build-collector.mjs` and verify with `--check`. The 0.2.4 candidate adds that module to both the npm and scheduled-copy manifests. The released website command still points to 0.2.3. A 270,000-token integration overlay leaves the frozen million-token activity fixture intact.

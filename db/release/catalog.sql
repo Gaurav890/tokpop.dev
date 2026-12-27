@@ -28,6 +28,9 @@ WITH relations AS (
   LEFT JOIN pg_class owner_table ON owner_table.oid = dep.refobjid
   LEFT JOIN pg_attribute a ON a.attrelid = dep.refobjid AND a.attnum = dep.refobjsubid
   UNION ALL
+  SELECT 'policy', r.relname || '.' || p.polname, concat_ws('|', p.polcmd, p.polpermissive, p.polroles::text, pg_get_expr(p.polqual, p.polrelid), pg_get_expr(p.polwithcheck, p.polrelid))
+  FROM relations r JOIN pg_policy p ON p.polrelid = r.oid
+  UNION ALL
   SELECT 'trigger', r.relname || '.' || t.tgname, pg_get_triggerdef(t.oid)
   FROM relations r JOIN pg_trigger t ON t.tgrelid = r.oid WHERE NOT t.tgisinternal
 )

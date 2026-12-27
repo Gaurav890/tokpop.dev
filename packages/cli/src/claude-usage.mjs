@@ -1,9 +1,6 @@
-const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+import { dailyClaudeMessage, dailyClaudeUsage as normalizeUsage, legacyCount as safeCount, preferDailyRevision, usageTotal } from './activity-v1.mjs';
 
-function safeCount(value) {
-  const count = Number(value ?? 0);
-  return Number.isFinite(count) && count >= 0 ? count : 0;
-}
+const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
 function metric(name, value, date, provenance = 'local_exact') {
   return {
@@ -18,64 +15,17 @@ function metric(name, value, date, provenance = 'local_exact') {
   };
 }
 
-function usageValue(usage, snakeName, camelName) {
-  return safeCount(usage?.[snakeName] ?? usage?.[camelName]);
-}
-
-function normalizeUsage(usage) {
-  return {
-    inputTokens: usageValue(usage, 'input_tokens', 'inputTokens'),
-    outputTokens: usageValue(usage, 'output_tokens', 'outputTokens'),
-    cacheCreationInputTokens: usageValue(usage, 'cache_creation_input_tokens', 'cacheCreationInputTokens'),
-    cacheReadInputTokens: usageValue(usage, 'cache_read_input_tokens', 'cacheReadInputTokens'),
-  };
-}
-
-function usageTotal(usage) {
-  return safeCount(usage.inputTokens)
-    + safeCount(usage.outputTokens)
-    + safeCount(usage.cacheCreationInputTokens)
-    + safeCount(usage.cacheReadInputTokens);
-}
-
 export function createClaudeSessionAccumulator() {
   return { messages: new Map(), sessionStarts: new Map(), warnings: [] };
 }
 
 export function addClaudeSessionEvent(accumulator, event, context = {}) {
-  if (!event || typeof event !== 'object') return;
-  const sessionId = String(event.sessionId ?? event.session_id ?? context.sessionId ?? '');
-  const rawTimestamp = event.timestamp ?? event.created_at ?? event.createdAt ?? event.message?.timestamp;
-  const timestamp = typeof rawTimestamp === 'string'
-    ? rawTimestamp
-    : Number.isFinite(rawTimestamp) ? new Date(rawTimestamp).toISOString() : '';
-  const date = timestamp.slice(0, 10);
-  if (sessionId && datePattern.test(date)) {
-    const existing = accumulator.sessionStarts.get(sessionId);
-    if (!existing || date < existing) accumulator.sessionStarts.set(sessionId, date);
-  }
-
-  const message = event.message;
-  const rawUsage = message?.usage;
-  if (!message || !rawUsage || !sessionId || !datePattern.test(date)) return;
-  const messageId = String(message.id ?? event.requestId ?? event.request_id ?? event.uuid ?? context.recordId ?? '');
-  if (!messageId) return;
-
-  const usage = normalizeUsage(rawUsage);
-  const candidate = {
-    date,
-    timestamp,
-    model: typeof message.model === 'string' && message.model ? message.model : 'unknown',
-    toolCalls: Array.isArray(message.content) ? message.content.filter((block) => block?.type === 'tool_use').length : 0,
-    usage,
-  };
-  const key = `${sessionId}:${messageId}`;
-  const existing = accumulator.messages.get(key);
-  const candidateTotal = usageTotal(candidate.usage);
-  const existingTotal = existing ? usageTotal(existing.usage) : -1;
-  if (!existing || candidate.timestamp > existing.timestamp || (candidate.timestamp === existing.timestamp && candidateTotal > existingTotal)) {
-    accumulator.messages.set(key, candidate);
-  }
+  const observation = dailyClaudeMessage(event, context);
+  if (!observation) return;
+  const { session, date, key, sample } = observation;
+  const start = accumulator.sessionStarts.get(session);
+  if (!start || date < start) accumulator.sessionStarts.set(session, date);
+  if (sample && preferDailyRevision(accumulator.messages.get(key), sample)) accumulator.messages.set(key, sample);
 }
 
 export function finalizeClaudeSessionUsage(accumulator) {

@@ -1,0 +1,1713 @@
+[
+  {
+    "family": "text",
+    "title": "Date-shaped identifier",
+    "chunks": [
+      "YWNjb3VudF9pZCxub3RlDQowMi8wMy8wNCxvaw0K"
+    ],
+    "expected": {
+      "rows": [
+        {
+          "account_id": "02/03/04",
+          "note": "ok"
+        }
+      ]
+    },
+    "id": "csv-01686f3e7cd7",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "78b575812d369dbd751844d8fd43d145ec4a5f2ea3d29d2c41735edde9f10a52"
+  },
+  {
+    "family": "malformed",
+    "title": "Late missing column",
+    "chunks": [
+      "ayx2CmEsYgpjLGQKZQ=="
+    ],
+    "expected": {
+      "error": "ROW_SHAPE"
+    },
+    "id": "csv-04365fb94c5f",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "b97b8b1af543b3d89a5dd90957980a33d5c0969ea2e61037e39ac7217472f812"
+  },
+  {
+    "family": "stream",
+    "title": "Quoted terminal empty cell",
+    "chunks": [
+      "aCxrClEs",
+      "Ig==",
+      "Ig=="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "h": "Q",
+          "k": ""
+        }
+      ]
+    },
+    "id": "csv-054d3f68643b",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "7dcb31f231e7ee57ecf2f15004d078b19d91b01dfa2b140830921f40d3d982ca"
+  },
+  {
+    "family": "text",
+    "title": "Missing-value label",
+    "chunks": [
+      "YWNjb3VudF9pZCxub3RlDQpOQSxvaw0K"
+    ],
+    "expected": {
+      "rows": [
+        {
+          "account_id": "NA",
+          "note": "ok"
+        }
+      ]
+    },
+    "id": "csv-07550830dd93",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "e76ac3dc9723bff2980a9909473ad642efc5f70fb0be92b9e64ffee0157dd708"
+  },
+  {
+    "family": "stream",
+    "title": "UTF8 and record break",
+    "chunks": [
+      "dgrw",
+      "nw==",
+      "poo=",
+      "CkI="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "v": "🦊"
+        },
+        {
+          "v": "B"
+        }
+      ]
+    },
+    "id": "csv-08674169e5ed",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "c758c09f055de278c5a3a922023478e03afc0b1ffc9f6f2d774c17b72c6c9790"
+  },
+  {
+    "family": "malformed",
+    "title": "Truncated UTF8 code point",
+    "chunks": [
+      "d29yZArwnw=="
+    ],
+    "expected": {
+      "error": "UTF8"
+    },
+    "id": "csv-0a6b18240221",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "653f3852c079ada3852f5a52561fd205936bc609165b756089f2cdb040a9f2c9"
+  },
+  {
+    "family": "stream",
+    "title": "Long header boundary",
+    "chunks": [
+      "ZmllbGRfYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYQ==",
+      "YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhClg="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "field_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": "X"
+        }
+      ]
+    },
+    "id": "csv-0f108c4c4c2f",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "fcb3835879eec07e888c7f4c8c4a236fa9ac61d915830173731f232688cb5503"
+  },
+  {
+    "family": "text",
+    "title": "Trailing blank",
+    "chunks": [
+      "YWNjb3VudF9pZCxub3RlDQpDOCAsb2sNCg=="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "account_id": "C8 ",
+          "note": "ok"
+        }
+      ]
+    },
+    "id": "csv-13a8e3139056",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "f94eb2155a063325a08c081b6269ca5e5913d6a82b6df36346496c0a57e0323f"
+  },
+  {
+    "family": "text",
+    "title": "Exponent-looking reference",
+    "chunks": [
+      "YWNjb3VudF9pZCxub3RlDQoxZTAwNCxvaw0K"
+    ],
+    "expected": {
+      "rows": [
+        {
+          "account_id": "1e004",
+          "note": "ok"
+        }
+      ]
+    },
+    "id": "csv-13aca11c68b5",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "12dae909ef940fd8d3954f3c4ac1fbe73cd78be2d3dfa94f2f2e75bdc6d1314b"
+  },
+  {
+    "family": "quoted",
+    "title": "Two consecutive inner delimiters",
+    "chunks": [
+      "bm90ZSx0YWcNCiJyLCxzIixxDQo="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "note": "r,,s",
+          "tag": "q"
+        }
+      ]
+    },
+    "id": "csv-16ea9643c8c5",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "ed60a434352042c4644f6cb49a46d87d6e792e0215a70f47e1476f74f07557ae"
+  },
+  {
+    "family": "stream",
+    "title": "Terminal quoted multiline",
+    "chunks": [
+      "dgoi",
+      "eA==",
+      "Cnk=",
+      "Ig=="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "v": "x\ny"
+        }
+      ]
+    },
+    "id": "csv-201d15afeb65",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "3256518d44fe9ed8469379ffecc26307d037b3de021cbd39b76a3c1ce15c4993"
+  },
+  {
+    "family": "text",
+    "title": "Leading blank",
+    "chunks": [
+      "YWNjb3VudF9pZCxub3RlDQogQjcsb2sNCg=="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "account_id": " B7",
+          "note": "ok"
+        }
+      ]
+    },
+    "id": "csv-202240a69bcc",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "10761219116048bf695a249e055c8e915bf813ef90d68cd9d036ba775213f654"
+  },
+  {
+    "family": "stream",
+    "title": "Split inside escaped quote",
+    "chunks": [
+      "cwoiYSI=",
+      "ImMiCg=="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "s": "a\"c"
+        }
+      ]
+    },
+    "id": "csv-274394dea2ab",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "ee7d2c8ae3c1a0a313d0d6d8ecc434395c7da95712be3d3def75934c589502fd"
+  },
+  {
+    "family": "malformed",
+    "title": "Characters after closing quote",
+    "chunks": [
+      "dgoieCJ6Cg=="
+    ],
+    "expected": {
+      "error": "MALFORMED_CSV"
+    },
+    "id": "csv-2d689d65593f",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "fe712bf5d9c1f2fb7075b62fb370fdc9ae62211a548460096a7f153c81b3a6b0"
+  },
+  {
+    "family": "text",
+    "title": "Negative display code",
+    "chunks": [
+      "YWNjb3VudF9pZCxub3RlDQotMDAwNixvaw0K"
+    ],
+    "expected": {
+      "rows": [
+        {
+          "account_id": "-0006",
+          "note": "ok"
+        }
+      ]
+    },
+    "id": "csv-31a69f601176",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "d58244204da9ab33d83723c532b712247a43a252660d3b00828c5ad6be64163e"
+  },
+  {
+    "family": "quoted",
+    "title": "Only a quotation mark",
+    "chunks": [
+      "bm90ZSx0YWcNCiIiIiIscQ0K"
+    ],
+    "expected": {
+      "rows": [
+        {
+          "note": "\"",
+          "tag": "q"
+        }
+      ]
+    },
+    "id": "csv-36d8c3053e91",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "2462052e6fa076b9dd115bb334765e206d4cde8b7e2435b51633414c24d7fff2"
+  },
+  {
+    "family": "text",
+    "title": "Empty quoted identifier",
+    "chunks": [
+      "YWNjb3VudF9pZCxub3RlDQoiIixvaw0K"
+    ],
+    "expected": {
+      "rows": [
+        {
+          "account_id": "",
+          "note": "ok"
+        }
+      ]
+    },
+    "id": "csv-3b1b81d7d541",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "cc4a21e65d5c51d38d7c607d69953b21fe458d09df397b7d7a4674dd769c259e"
+  },
+  {
+    "family": "malformed",
+    "title": "Unclosed field after delimiter",
+    "chunks": [
+      "eCx5CjEsIg=="
+    ],
+    "expected": {
+      "error": "MALFORMED_CSV"
+    },
+    "id": "csv-3f72760918d3",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "ca05190a8691858e4d20a2c1e41ac72150aa31c2b379374f7eb941b9672dc703"
+  },
+  {
+    "family": "quoted",
+    "title": "Two blank lines in value",
+    "chunks": [
+      "bm90ZSx0YWcNCiJhCgpiIixxDQo="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "note": "a\n\nb",
+          "tag": "q"
+        }
+      ]
+    },
+    "id": "csv-3f8213c8d0d9",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "c63becd3afc13a8a33fbac46c39c0a80fa40a5e53f927e1863b9052ae7a9a34e"
+  },
+  {
+    "family": "shape",
+    "title": "Blank first name",
+    "chunks": [
+      "LGEKMSwyCg=="
+    ],
+    "expected": {
+      "error": "HEADER"
+    },
+    "id": "csv-425e82f731b7",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "0d1e86a808c4f342b25b626194d8676e2ac4a04b98133834f56df74f9b885997"
+  },
+  {
+    "family": "shape",
+    "title": "Case-distinct names",
+    "chunks": [
+      "QSxhCjEsMgo="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "A": "1",
+          "a": "2"
+        }
+      ]
+    },
+    "id": "csv-431010f0ec20",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "d005cca320e41d79fc8ab94b29757c213dadf701ddb223f427beff9e3993a4fa"
+  },
+  {
+    "family": "stream",
+    "title": "Record without newline",
+    "chunks": [
+      "a2V5LHZhbHVlCg==",
+      "bGVmdCxyaWdodA=="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "key": "left",
+          "value": "right"
+        }
+      ]
+    },
+    "id": "csv-467f268fb962",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "d22881cf0207a530674a1d5d7a0fdaa15a975f24aab8373559fadeb81bdad009"
+  },
+  {
+    "family": "text",
+    "title": "Integer beyond exact range",
+    "chunks": [
+      "YWNjb3VudF9pZCxub3RlDQo5MDA3MTk5MjU0NzQwOTkzLG9rDQo="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "account_id": "9007199254740993",
+          "note": "ok"
+        }
+      ]
+    },
+    "id": "csv-4894cc581438",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "54302dc68f227d6377ff04464aecf1f299d617669d043477720ba2c3cf44a19b"
+  },
+  {
+    "family": "stream",
+    "title": "Two rows at quote boundary",
+    "chunks": [
+      "cQoiMQ==",
+      "Igo=",
+      "IjI=",
+      "Ig=="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "q": "1"
+        },
+        {
+          "q": "2"
+        }
+      ]
+    },
+    "id": "csv-49dbceac090b",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "f964884f6289c97358ffce19cbb96b086f5e322d9c7686d083894557d8ff2aa8"
+  },
+  {
+    "family": "shape",
+    "title": "Repeated column",
+    "chunks": [
+      "YSxhCjEsMgo="
+    ],
+    "expected": {
+      "error": "HEADER"
+    },
+    "id": "csv-4fcc6cc75b97",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "a8190a1f76672ad947e7e065e859d02a991da9071b2277d1d7d63c8b0f1892ed"
+  },
+  {
+    "family": "quoted",
+    "title": "Word starting in quote",
+    "chunks": [
+      "bm90ZSx0YWcNCiIiImhhdCIscQ0K"
+    ],
+    "expected": {
+      "rows": [
+        {
+          "note": "\"hat",
+          "tag": "q"
+        }
+      ]
+    },
+    "id": "csv-56d7d660e1a6",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "d4316fd3823c09c68c58b36bfbfb1041e3aa6103bf76f2615060b461e7eb393e"
+  },
+  {
+    "family": "text",
+    "title": "Arabic digits",
+    "chunks": [
+      "YWNjb3VudF9pZCxub3RlDQrZoNmh2acsb2sNCg=="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "account_id": "٠١٧",
+          "note": "ok"
+        }
+      ]
+    },
+    "id": "csv-6245b71bd230",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "20937c0137189bcc2fcafed27b1f8a275396870c1c03faa779b42ba95080f62a"
+  },
+  {
+    "family": "malformed",
+    "title": "Open first quoted field",
+    "chunks": [
+      "YSxiCiJvcGVuLGI="
+    ],
+    "expected": {
+      "error": "MALFORMED_CSV"
+    },
+    "id": "csv-66ac25cad0ce",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "8a53f21510798772b2f5ec555dd09ae9aeba34fdceb88a197c348a1a92bd3174"
+  },
+  {
+    "family": "malformed",
+    "title": "Escaped quote without final close",
+    "chunks": [
+      "YQoieCIi"
+    ],
+    "expected": {
+      "error": "MALFORMED_CSV"
+    },
+    "id": "csv-6bae8c42e505",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "0ee36fa1ea83721e16785516c8da110ce51008f6ba526c1e33eeec68bda0642a"
+  },
+  {
+    "family": "stream",
+    "title": "Boundary between CR and LF",
+    "chunks": [
+      "eA0=",
+      "CjEN",
+      "Cg=="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "x": "1"
+        }
+      ]
+    },
+    "id": "csv-6bd55d502f20",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "1c8cbeda49f856a0ec7f98c681aae050e4a258d22b82c94f9d51a4de28db049a"
+  },
+  {
+    "family": "shape",
+    "title": "Integer-like header order",
+    "chunks": [
+      "MTIsMgphLGIK"
+    ],
+    "expected": {
+      "rows": [
+        {
+          "12": "a",
+          "2": "b"
+        }
+      ]
+    },
+    "id": "csv-73f9de1a67b6",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "3b26d3edc42ca766e07480f76f757c03801eaee08492d81d673f61d8b8971797"
+  },
+  {
+    "family": "malformed",
+    "title": "Unexpected quote in plain text",
+    "chunks": [
+      "dgphYiJjZAo="
+    ],
+    "expected": {
+      "error": "MALFORMED_CSV"
+    },
+    "id": "csv-770dd0e19da9",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "eb3b4a5ccede27be9ad4335c195105a20fd47fd377e768eacad5b96e536db5e0"
+  },
+  {
+    "family": "text",
+    "title": "Hex-looking key",
+    "chunks": [
+      "YWNjb3VudF9pZCxub3RlDQoweDBGLG9rDQo="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "account_id": "0x0F",
+          "note": "ok"
+        }
+      ]
+    },
+    "id": "csv-784182834fe2",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "14f5d97490941c458dc94989a95c868e71011d2cf0acdcaf1ea9bfce7dc6f61e"
+  },
+  {
+    "family": "quoted",
+    "title": "Inner spaced punctuation",
+    "chunks": [
+      "bm90ZSx0YWcNCiIgKHgsIHkpICIscQ0K"
+    ],
+    "expected": {
+      "rows": [
+        {
+          "note": " (x, y) ",
+          "tag": "q"
+        }
+      ]
+    },
+    "id": "csv-78d068a4f97a",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "563a33e542f66ff878fb26813d18f5d129dfaacaddcb630eacdea087ca59d200"
+  },
+  {
+    "family": "shape",
+    "title": "Late width mismatch",
+    "chunks": [
+      "YSxiCjEsMgozCg=="
+    ],
+    "expected": {
+      "error": "ROW_SHAPE"
+    },
+    "id": "csv-7b787af6cc9a",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "d8b4d6499cb6f771aede0b2ca71657726523305feca1c6a74e28baee01e79a3e"
+  },
+  {
+    "family": "text",
+    "title": "Padded customer key",
+    "chunks": [
+      "YWNjb3VudF9pZCxub3RlDQowMDEyMyxvaw0K"
+    ],
+    "expected": {
+      "rows": [
+        {
+          "account_id": "00123",
+          "note": "ok"
+        }
+      ]
+    },
+    "id": "csv-7ee9272a5186",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "af20c1e21d896909165d40622585ac4a3d7c0f45e39caa84148dfa1d58137275"
+  },
+  {
+    "family": "quoted",
+    "title": "Literal double slash",
+    "chunks": [
+      "bm90ZSx0YWcNCiJcbixcdCIscQ0K"
+    ],
+    "expected": {
+      "rows": [
+        {
+          "note": "\\n,\\t",
+          "tag": "q"
+        }
+      ]
+    },
+    "id": "csv-80ab18700316",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "8e6acbd7eeb5b56c6757623d9cbc28e10a3bdacd4127086c87b707c2bbd1c1d9"
+  },
+  {
+    "family": "quoted",
+    "title": "Two quotation marks",
+    "chunks": [
+      "bm90ZSx0YWcNCiIiIiIiIixxDQo="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "note": "\"\"",
+          "tag": "q"
+        }
+      ]
+    },
+    "id": "csv-820daff8b1d7",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "d7d68d118c4ecab5c02bbdf63e7c429afea663cb789e340fbbb0816b9bc4922d"
+  },
+  {
+    "family": "malformed",
+    "title": "Extra delimiter in final row",
+    "chunks": [
+      "awphCmIsYw=="
+    ],
+    "expected": {
+      "error": "ROW_SHAPE"
+    },
+    "id": "csv-827c9b91b2d2",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "6cfd827c20e6d796221df52dfccf435b975305d7a9170a4193ff5f5d634c13b2"
+  },
+  {
+    "family": "quoted",
+    "title": "Trailing delimiter within quote",
+    "chunks": [
+      "bm90ZSx0YWcNCiJzdG9wLCIscQ0K"
+    ],
+    "expected": {
+      "rows": [
+        {
+          "note": "stop,",
+          "tag": "q"
+        }
+      ]
+    },
+    "id": "csv-8a96dabd74ad",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "4c1fe53ec4f1c51ca6dd5bd8b716eca0e274ec40cc7aae1c6ffdb4ebd3af96ed"
+  },
+  {
+    "family": "stream",
+    "title": "One byte per chunk",
+    "chunks": [
+      "YQ==",
+      "LA==",
+      "Yg==",
+      "Cg==",
+      "MQ==",
+      "LA==",
+      "Mg=="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "a": "1",
+          "b": "2"
+        }
+      ]
+    },
+    "id": "csv-8dfed65bef8b",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "4cd4fd5bbb52c40c85c6375a790ebc7de818d41aacfcf088c7b53519c892225b"
+  },
+  {
+    "family": "shape",
+    "title": "Short first row",
+    "chunks": [
+      "YSxiLGMKMSwyCg=="
+    ],
+    "expected": {
+      "error": "ROW_SHAPE"
+    },
+    "id": "csv-8ed57463fa21",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "85bcd1b9d85366c52029c4ff62e3a948edb8e3e8934bc2181430c7d643a7a08f"
+  },
+  {
+    "family": "text",
+    "title": "Full-width digits",
+    "chunks": [
+      "YWNjb3VudF9pZCxub3RlDQrvvJDvvJDvvJPvvJIsb2sNCg=="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "account_id": "００３２",
+          "note": "ok"
+        }
+      ]
+    },
+    "id": "csv-8fe430745956",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "df018711dfbeb9998ff5508e3da420ea364fd67201b12bd779e78554e1cf691b"
+  },
+  {
+    "family": "text",
+    "title": "Uppercase false",
+    "chunks": [
+      "YWNjb3VudF9pZCxub3RlDQpGQUxTRSxvaw0K"
+    ],
+    "expected": {
+      "rows": [
+        {
+          "account_id": "FALSE",
+          "note": "ok"
+        }
+      ]
+    },
+    "id": "csv-9698cbd0fc5c",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "118059f29c9702dd2d0e9c3c55b16872d1609a28b3a9452ea831e23f75985e2d"
+  },
+  {
+    "family": "text",
+    "title": "Horizontal tab",
+    "chunks": [
+      "YWNjb3VudF9pZCxub3RlDQpBCUIsb2sNCg=="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "account_id": "A\tB",
+          "note": "ok"
+        }
+      ]
+    },
+    "id": "csv-97a347076ee3",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "e8054d68d58b22d8284cf8bc27574c5857b9813e1ba2991428a33581c934f63f"
+  },
+  {
+    "family": "shape",
+    "title": "Quoted and plain duplicate names",
+    "chunks": [
+      "aWQsImlkIgo3LDgK"
+    ],
+    "expected": {
+      "error": "HEADER"
+    },
+    "id": "csv-98c384f888a5",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "ea9428c50368d9f67f14c14ccd309b5e7cf15ba9826779b9feccdd5be3c5b6c5"
+  },
+  {
+    "family": "shape",
+    "title": "BOM before first header",
+    "chunks": [
+      "77u/aWQsdgo3LHgK"
+    ],
+    "expected": {
+      "rows": [
+        {
+          "id": "7",
+          "v": "x"
+        }
+      ]
+    },
+    "id": "csv-9b436e1eb932",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "bdf081b8c508dfa42dcc4e5208e7254d035ec4b013459603c3fa2ee881bff3ad"
+  },
+  {
+    "family": "malformed",
+    "title": "Unclosed terminal quote",
+    "chunks": [
+      "bgoidGFpbA=="
+    ],
+    "expected": {
+      "error": "MALFORMED_CSV"
+    },
+    "id": "csv-9b731e4ef77b",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "d15dce804309170c93a9de91fe7ace26c0f4977e50cd87a069457ea7fd11a73f"
+  },
+  {
+    "family": "quoted",
+    "title": "Comma inside field",
+    "chunks": [
+      "bm90ZSx0YWcNCiJhLGIiLHENCg=="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "note": "a,b",
+          "tag": "q"
+        }
+      ]
+    },
+    "id": "csv-a022d2496d9e",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "9ffc984effaca139dc5877b4c8126f27c56db1261b4f903658b7b3e7b6e19143"
+  },
+  {
+    "family": "text",
+    "title": "International prefix",
+    "chunks": [
+      "YWNjb3VudF9pZCxub3RlDQorMDA0NCxvaw0K"
+    ],
+    "expected": {
+      "rows": [
+        {
+          "account_id": "+0044",
+          "note": "ok"
+        }
+      ]
+    },
+    "id": "csv-a08015d37195",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "d0a48e7c85acbb01ae41c08e192cd39aeca34674a7e48b11e86b3a46ba066fe0"
+  },
+  {
+    "family": "stream",
+    "title": "Split on Unicode combining mark",
+    "chunks": [
+      "dgplzA==",
+      "gQo="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "v": "é"
+        }
+      ]
+    },
+    "id": "csv-a38f0e92f6c6",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "bdd712e8de66d82b20cfe162bdeded509bd61d5443101a8f31eee3ff201efdce"
+  },
+  {
+    "family": "stream",
+    "title": "Chunk spanning two separators",
+    "chunks": [
+      "YSxiLGMKTA==",
+      "LCw=",
+      "Ug=="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "a": "L",
+          "b": "",
+          "c": "R"
+        }
+      ]
+    },
+    "id": "csv-a690b58add7c",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "b4913ccc00ea9ab8e1ba2e4f55f55303ac73832abc5df4fbce8dbe8f457ae060"
+  },
+  {
+    "family": "stream",
+    "title": "Many complete records",
+    "chunks": [
+      "dgowCjEKMgoz",
+      "CjQKNQo2CjcKOAo5CjEwCjExCjEyCjEzCg==",
+      "MTQKMTUKMTYKMTcKMTgKMTkKMjAKMjEKMjIKMjMKMg==",
+      "NAoyNQoyNgoyNwoyOAoyOQozMAozMQozMgozMwozNAozNQozNgozNwozOAozOQo0MAo0MQo0Mgo0Mwo0NAo0NQo0Ngo0Nwo0OAo0OQo1MAo1MQo1Mgo1Mwo1NAo1NQo1Ngo1Nwo1OAo1OQ=="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "v": "0"
+        },
+        {
+          "v": "1"
+        },
+        {
+          "v": "2"
+        },
+        {
+          "v": "3"
+        },
+        {
+          "v": "4"
+        },
+        {
+          "v": "5"
+        },
+        {
+          "v": "6"
+        },
+        {
+          "v": "7"
+        },
+        {
+          "v": "8"
+        },
+        {
+          "v": "9"
+        },
+        {
+          "v": "10"
+        },
+        {
+          "v": "11"
+        },
+        {
+          "v": "12"
+        },
+        {
+          "v": "13"
+        },
+        {
+          "v": "14"
+        },
+        {
+          "v": "15"
+        },
+        {
+          "v": "16"
+        },
+        {
+          "v": "17"
+        },
+        {
+          "v": "18"
+        },
+        {
+          "v": "19"
+        },
+        {
+          "v": "20"
+        },
+        {
+          "v": "21"
+        },
+        {
+          "v": "22"
+        },
+        {
+          "v": "23"
+        },
+        {
+          "v": "24"
+        },
+        {
+          "v": "25"
+        },
+        {
+          "v": "26"
+        },
+        {
+          "v": "27"
+        },
+        {
+          "v": "28"
+        },
+        {
+          "v": "29"
+        },
+        {
+          "v": "30"
+        },
+        {
+          "v": "31"
+        },
+        {
+          "v": "32"
+        },
+        {
+          "v": "33"
+        },
+        {
+          "v": "34"
+        },
+        {
+          "v": "35"
+        },
+        {
+          "v": "36"
+        },
+        {
+          "v": "37"
+        },
+        {
+          "v": "38"
+        },
+        {
+          "v": "39"
+        },
+        {
+          "v": "40"
+        },
+        {
+          "v": "41"
+        },
+        {
+          "v": "42"
+        },
+        {
+          "v": "43"
+        },
+        {
+          "v": "44"
+        },
+        {
+          "v": "45"
+        },
+        {
+          "v": "46"
+        },
+        {
+          "v": "47"
+        },
+        {
+          "v": "48"
+        },
+        {
+          "v": "49"
+        },
+        {
+          "v": "50"
+        },
+        {
+          "v": "51"
+        },
+        {
+          "v": "52"
+        },
+        {
+          "v": "53"
+        },
+        {
+          "v": "54"
+        },
+        {
+          "v": "55"
+        },
+        {
+          "v": "56"
+        },
+        {
+          "v": "57"
+        },
+        {
+          "v": "58"
+        },
+        {
+          "v": "59"
+        }
+      ]
+    },
+    "id": "csv-aa00ea0219c9",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "9206a3d5630f541276eaa9e01abdbbbfca0d553065a61a8ad99804fe60d78404"
+  },
+  {
+    "family": "text",
+    "title": "Two identifiers with different padding",
+    "chunks": [
+      "aWQKMQowMQo="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "id": "1"
+        },
+        {
+          "id": "01"
+        }
+      ]
+    },
+    "id": "csv-ae5e3e10ddc2",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "0198bec125785818fb786a68358a88ecb994698059d83aecd836870bd09509bc"
+  },
+  {
+    "family": "quoted",
+    "title": "Quoted delimiter as whole field",
+    "chunks": [
+      "bm90ZSx0YWcNCiIsIixxDQo="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "note": ",",
+          "tag": "q"
+        }
+      ]
+    },
+    "id": "csv-b2f4ebc9aff1",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "c7411f9610c67d1373515ce5b38ceb15303f7defcdbf1004c828b8efca574354"
+  },
+  {
+    "family": "stream",
+    "title": "Header spans chunks",
+    "chunks": [
+      "Zmk=",
+      "cnN0LHM=",
+      "ZWNvbg==",
+      "ZAoxLDI="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "first": "1",
+          "second": "2"
+        }
+      ]
+    },
+    "id": "csv-b2fa0017da08",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "504d93e7799ea1a0b0196efceb2720a2144dbca28bde30380501cd8ac07aab64"
+  },
+  {
+    "family": "malformed",
+    "title": "Truncated multiline field",
+    "chunks": [
+      "YQoiMQoyCg=="
+    ],
+    "expected": {
+      "error": "MALFORMED_CSV"
+    },
+    "id": "csv-b44fa51a0982",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "8170e7f4415518635d83f6b94b83b5a7c2f9a440816b02efd030421714f8b722"
+  },
+  {
+    "family": "text",
+    "title": "Literal true",
+    "chunks": [
+      "YWNjb3VudF9pZCxub3RlDQp0cnVlLG9rDQo="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "account_id": "true",
+          "note": "ok"
+        }
+      ]
+    },
+    "id": "csv-bb0a5d42e8cb",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "348776fceb8b0d37180f3fb531622a4a271ff80b945041ac958ac87128da42d2"
+  },
+  {
+    "family": "quoted",
+    "title": "Quote after escaped comma",
+    "chunks": [
+      "bm90ZSx0YWcNCiIsIiJ4IixxDQo="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "note": ",\"x",
+          "tag": "q"
+        }
+      ]
+    },
+    "id": "csv-bc36f7276be9",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "3b8fc2f4755ea64dc565b39d1612cf2a1f28c36e7b56e43cf55b13f0159b42fa"
+  },
+  {
+    "family": "quoted",
+    "title": "Word ending in quote",
+    "chunks": [
+      "bm90ZSx0YWcNCiJjYXAiIiIscQ0K"
+    ],
+    "expected": {
+      "rows": [
+        {
+          "note": "cap\"",
+          "tag": "q"
+        }
+      ]
+    },
+    "id": "csv-be3876677e4d",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "37177b50bc80317ed000b4faf1df8f53c2ba944ef62542e25dc6eb96f1316650"
+  },
+  {
+    "family": "shape",
+    "title": "Header containing a quote",
+    "chunks": [
+      "ImEiImIiClgK"
+    ],
+    "expected": {
+      "rows": [
+        {
+          "a\"b": "X"
+        }
+      ]
+    },
+    "id": "csv-beb2093a45d1",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "5d1e2df20c9d1faea99e32f0c51f4738048aea4c7c69b7921c4f6af8679b285a"
+  },
+  {
+    "family": "stream",
+    "title": "Long unquoted field",
+    "chunks": [
+      "dgo=",
+      "eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHg=",
+      "eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4",
+      "eHh4"
+    ],
+    "expected": {
+      "rows": [
+        {
+          "v": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+      ]
+    },
+    "id": "csv-bf1f1be1b9be",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "ce147be0b94f16893f7e8b05cf6d6d4940f78a24569cc444fa1b57e88ccaffa6"
+  },
+  {
+    "family": "shape",
+    "title": "Unicode header",
+    "chunks": [
+      "5ZCN5YmNLOWApArnlLAs5pysCg=="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "名前": "田",
+          "値": "本"
+        }
+      ]
+    },
+    "id": "csv-c596dfea5d3c",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "64512723e64e5da2a457b992b6543a0104126b7194c8355d73c6819f73bdf11c"
+  },
+  {
+    "family": "quoted",
+    "title": "Line feed in quote",
+    "chunks": [
+      "bm90ZSx0YWcNCiJub3J0aApzb3V0aCIscQ0K"
+    ],
+    "expected": {
+      "rows": [
+        {
+          "note": "north\nsouth",
+          "tag": "q"
+        }
+      ]
+    },
+    "id": "csv-c9d6263d97ca",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "47d8084465dec14f45e7f5b2af70b8c374446eec782a100cf9432570ecf5145f"
+  },
+  {
+    "family": "quoted",
+    "title": "Closing punctuation quoted",
+    "chunks": [
+      "bm90ZSx0YWcNCiJlbmRzISIscQ0K"
+    ],
+    "expected": {
+      "rows": [
+        {
+          "note": "ends!",
+          "tag": "q"
+        }
+      ]
+    },
+    "id": "csv-cf97bc176a9f",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "19d24be39ebce3f912347ce8231232a7c2ffa562ab82269eb75d85e4ff09ac48"
+  },
+  {
+    "family": "quoted",
+    "title": "CRLF in quote",
+    "chunks": [
+      "bm90ZSx0YWcNCiIxDQoyIixxDQo="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "note": "1\r\n2",
+          "tag": "q"
+        }
+      ]
+    },
+    "id": "csv-d8dd3e614e79",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "01f4dbf0668f88423b822df37199628c45dc681c2189dddf7731133bb15d40b8"
+  },
+  {
+    "family": "shape",
+    "title": "Header only",
+    "chunks": [
+      "aGVhZCx0YWlsCg=="
+    ],
+    "expected": {
+      "rows": []
+    },
+    "id": "csv-d9de810b0d42",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "7b73fb3e3a2408408f2c94ddae1ae91d4b67e14c316735598f336c766294e13e"
+  },
+  {
+    "family": "stream",
+    "title": "Split embedded CRLF",
+    "chunks": [
+      "cQoiYQ0=",
+      "CmIiCg=="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "q": "a\r\nb"
+        }
+      ]
+    },
+    "id": "csv-db21c507964f",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "80573fb325d74f80463f38a62c34fdb9fd4ddb38b422293daea690701438af2c"
+  },
+  {
+    "family": "shape",
+    "title": "Quoted empty header",
+    "chunks": [
+      "IiIsYgozLDQK"
+    ],
+    "expected": {
+      "error": "HEADER"
+    },
+    "id": "csv-dc827f66cf8b",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "a542f092633e806fb588e5bef7b44bd08583352b5394f1962b70f25216eac672"
+  },
+  {
+    "family": "malformed",
+    "title": "Trailing character after escaped quote",
+    "chunks": [
+      "eAoiYSIiYiJr"
+    ],
+    "expected": {
+      "error": "MALFORMED_CSV"
+    },
+    "id": "csv-dddf06b35d0b",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "e44ceb7e2f66404dd56563dddf73b7f3d1d99fe3e886724deeb6cb5b1d94ac9d"
+  },
+  {
+    "family": "stream",
+    "title": "BOM split across chunks",
+    "chunks": [
+      "7w==",
+      "uw==",
+      "v3gKQQ=="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "x": "A"
+        }
+      ]
+    },
+    "id": "csv-df8575a83aec",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "a0bd31e0fb73db2c5e89425aa36a21ff774492eec8c100c6c4114571fd6262ff"
+  },
+  {
+    "family": "shape",
+    "title": "Header whitespace significant",
+    "chunks": [
+      "YSwgYQoxLDIK"
+    ],
+    "expected": {
+      "rows": [
+        {
+          "a": "1",
+          " a": "2"
+        }
+      ]
+    },
+    "id": "csv-e17be43499ec",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "fcb36c1ce1fc32ffaee20edb56f493a9016e81b69a73e8acd21de54a688ef350"
+  },
+  {
+    "family": "quoted",
+    "title": "Bare carriage return in quote",
+    "chunks": [
+      "bm90ZSx0YWcNCiJ4DXkiLHENCg=="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "note": "x\ry",
+          "tag": "q"
+        }
+      ]
+    },
+    "id": "csv-e41a3b2e9b43",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "fb660dbe35e2ced40726e2eac661d0d77b6ca7246478f803ac4751c835e2fd22"
+  },
+  {
+    "family": "quoted",
+    "title": "Leading delimiter within quote",
+    "chunks": [
+      "bm90ZSx0YWcNCiIsc3RhcnQiLHENCg=="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "note": ",start",
+          "tag": "q"
+        }
+      ]
+    },
+    "id": "csv-e570a5bcf8ab",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "e527159a6a1108795891f857aafd6af6a2b5ed74d9a09569916023316fe234fd"
+  },
+  {
+    "family": "text",
+    "title": "Slash and backslash",
+    "chunks": [
+      "YWNjb3VudF9pZCxub3RlDQphcmVhXEMvNyxvaw0K"
+    ],
+    "expected": {
+      "rows": [
+        {
+          "account_id": "area\\C/7",
+          "note": "ok"
+        }
+      ]
+    },
+    "id": "csv-ef1b3c84a32c",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "f43b40b0cf1d4dc6f99dcad97e387b4b1a6c3a797740a1e13ec62f285f3827a5"
+  },
+  {
+    "family": "quoted",
+    "title": "Escaped quote in word",
+    "chunks": [
+      "bm90ZSx0YWcNCiJhIiJiIixxDQo="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "note": "a\"b",
+          "tag": "q"
+        }
+      ]
+    },
+    "id": "csv-ef9e075f9b1a",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "ddb792b5a6f580100e9678e0464ca7c09ffce85436e0f7f8cb12f3e08eefd9be"
+  },
+  {
+    "family": "malformed",
+    "title": "Invalid UTF8 continuation",
+    "chunks": [
+      "YQrDKAo="
+    ],
+    "expected": {
+      "error": "UTF8"
+    },
+    "id": "csv-f28a3149c417",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "5a4b093d9fae6c50553e3458ad245e0e7f727f3d86e91aae35f8863cca28dcec"
+  },
+  {
+    "family": "malformed",
+    "title": "Mismatched quote in second row",
+    "chunks": [
+      "YSxiCjEsMgozLCI0"
+    ],
+    "expected": {
+      "error": "MALFORMED_CSV"
+    },
+    "id": "csv-f41c3bfbaad7",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "64d7843477301d9fc9b3efdf3ada2752d2399f7dd3be672c74f39eb30afb5203"
+  },
+  {
+    "family": "shape",
+    "title": "Explicitly empty trailing data",
+    "chunks": [
+      "aXRlbSxjb3N0CnBlbiwK"
+    ],
+    "expected": {
+      "rows": [
+        {
+          "item": "pen",
+          "cost": ""
+        }
+      ]
+    },
+    "id": "csv-f5b2a6fb60e9",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "662d132f2470da349a96b3e5da57742ec864cfb703b707035ed6f438dd5017e2"
+  },
+  {
+    "family": "text",
+    "title": "Nonbreaking space",
+    "chunks": [
+      "YWNjb3VudF9pZCxub3RlDQo0wqAyLG9rDQo="
+    ],
+    "expected": {
+      "rows": [
+        {
+          "account_id": "4 2",
+          "note": "ok"
+        }
+      ]
+    },
+    "id": "csv-fa48d5b88b9e",
+    "license": "MIT",
+    "provenance": "Original csv.parse@1 conformance case",
+    "reviewer": null,
+    "salt": "caa9ddd0cc1b585600a959bf19894515536c12bd330a3e34bff232a52f59bb30"
+  }
+]

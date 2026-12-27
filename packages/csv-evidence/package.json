@@ -1,0 +1,8 @@
+{
+  "name": "@tokpop/csv-evidence",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { "./adapter": "./src/adapter.mjs", "./grader": "./src/grader.mjs" },
+  "devDependencies": { "@fast-csv/parse": "5.0.5", "csv-parse": "6.1.0", "papaparse": "5.5.3" }
+}

@@ -14,7 +14,7 @@ import {
 import { users } from './schema';
 
 const tenant = sql`tenant_id = nullif(current_setting('tokpop.tenant', true), '')`;
-const tenantPolicy = () => pgPolicy('tenant_context', { using: tenant, withCheck: tenant });
+export const tenantPolicy = () => pgPolicy('tenant_context', { using: tenant, withCheck: tenant });
 const time = (key: string) => timestamp(key, { withTimezone: true });
 
 export const organizations = pgTable(

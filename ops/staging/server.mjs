@@ -1,0 +1,140 @@
+import { createServer } from 'node:http';
+import { pathToFileURL } from 'node:url';
+import next from 'next';
+import { withTransaction } from '../../db/transaction.mjs';
+import { installationFixture } from '../../lib/staging-fixture.mjs';
+
+export function stagingRead(method, path) {
+  if (!['GET', 'HEAD'].includes(method)) return false;
+  return (
+    [
+      '/',
+      '/dashboard',
+      '/card',
+      '/api/live',
+      '/api/health',
+      '/api/v1/cards/demo',
+      '/favicon.svg',
+      '/brand-preview',
+      '/og.png',
+      '/media/launch-poster.jpg',
+      '/media/launch-demo.mp4',
+      '/media/tokpop-preview.svg',
+    ].includes(path) || /^\/_next\/static\/[A-Za-z0-9_./%-]+$/.test(path)
+  );
+}
+export function requireStaging(env) {
+  const fixture = installationFixture(env);
+  const providerSecrets = [
+    'GITHUB_CLIENT_SECRET',
+    'TOKPOP_APP_CLIENT_SECRET',
+    'TOKPOP_APP_PRIVATE_KEY',
+    'TOKPOP_APP_WEBHOOK_SECRET',
+  ];
+  if (
+    env.RAILWAY_ENVIRONMENT_NAME !== 'staging' ||
+    !env.TOKPOP_STAGE_ENVIRONMENT_ID ||
+    env.RAILWAY_ENVIRONMENT_ID !== env.TOKPOP_STAGE_ENVIRONMENT_ID ||
+    !env.DATABASE_URL ||
+    new URL(env.DATABASE_URL).hostname !== env.TOKPOP_STAGE_DATABASE_HOST ||
+    ['BACKEND_URL', 'STRIPE_SECRET_KEY'].some((k) => env[k]) ||
+    ['TOKPOP_RUN_SHARE', 'TOKPOP_POLICY'].some((k) => env[k] === '1') ||
+    (!fixture && providerSecrets.some((k) => env[k]))
+  )
+    throw Error('Invalid synthetic staging configuration.');
+  if (fixture) {
+    const origin = new URL(env.PUBLIC_APP_URL);
+    const required = [
+      ...providerSecrets,
+      'GITHUB_CLIENT_ID',
+      'SESSION_SECRET',
+      'TOKPOP_APP_ID',
+      'TOKPOP_APP_SLUG',
+      'TOKPOP_APP_CLIENT_ID',
+    ];
+    if (
+      required.some((key) => !env[key]) ||
+      origin.protocol !== 'https:' ||
+      origin.origin !== env.PUBLIC_APP_URL ||
+      origin.origin !== env.TOKPOP_APP_ORIGIN
+    )
+      throw Error('Expected dedicated staging credentials and a matching HTTPS callback origin.');
+  }
+  return fixture;
+}
+
+export function installationRequest(method, url) {
+  if (method === 'GET') {
+    if (url.pathname === '/api/auth/github/start') return !url.searchParams.has('scope');
+    return ['/api/auth/github/callback', '/api/v2/installations/callback'].includes(url.pathname);
+  }
+  return method === 'POST' && ['/api/v2/installations', '/api/v2/webhooks/github'].includes(url.pathname);
+}
+
+// Run from the staging service after the selected fixture owner has signed in.
+export async function provisionFixtureOwner(tx, fixture) {
+  if (!fixture) throw Error('A configured installation fixture is required.');
+  const {
+    rows: [user],
+  } = await tx.query('SELECT id,account_generation FROM users WHERE github_id=$1 FOR SHARE', [fixture.owner]);
+  if (!user) throw Error('The fixture owner must sign in to staging first.');
+  const tenant = fixture.organization;
+  await tx.query("SELECT set_config('tokpop.tenant',$1,true)", [tenant]);
+  await tx.query('INSERT INTO organizations(tenant_id) VALUES($1) ON CONFLICT DO NOTHING', [tenant]);
+  const member = [tenant, user.id, user.account_generation];
+  const inserted = await tx.query(
+    "INSERT INTO memberships(tenant_id,user_id,account_generation,role) VALUES($1,$2,$3,'owner') ON CONFLICT DO NOTHING",
+    member,
+  );
+  if (inserted.rowCount) {
+    await tx.query(
+      "INSERT INTO audit_events(tenant_id,actor_id,account_generation,action,resource_id) VALUES($1,$2,$3,'staging.fixture_owner',$1)",
+      member,
+    );
+  } else {
+    const { rowCount } = await tx.query(
+      "SELECT 1 FROM memberships WHERE tenant_id=$1 AND user_id=$2 AND account_generation=$3 AND role='owner' FOR SHARE",
+      member,
+    );
+    if (!rowCount) throw Error('A conflicting membership exists for the fixture account.');
+  }
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const fixture = requireStaging(process.env);
+  const command = process.argv[2];
+  if (command && !['migrate', 'fixture-owner'].includes(command)) throw Error('Unknown staging command.');
+  const { Pool } = await import('pg');
+  const { migrate } = await import('../../db/release/migrate.mjs');
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  try {
+    const result = await migrate(pool);
+    console.log('Staging schema ' + result.revision);
+    if (command === 'fixture-owner') await withTransaction(pool, (tx) => provisionFixtureOwner(tx, fixture));
+  } finally {
+    await pool.end();
+  }
+  if (!command) {
+    const app = next({ dev: false });
+    await app.prepare();
+    const handle = app.getRequestHandler();
+    createServer((req, res) => {
+      let url;
+      try {
+        url = new URL(req.url, 'http://localhost');
+        if (url.origin !== 'http://localhost') throw Error();
+      } catch {
+        res.writeHead(400, { 'cache-control': 'no-store' });
+        return res.end();
+      }
+      const installation = fixture && installationRequest(req.method, url);
+      if (!installation && !stagingRead(req.method, url.pathname)) {
+        res.writeHead(404, { 'cache-control': 'no-store' });
+        return res.end();
+      }
+      if (!installation) delete req.headers.cookie;
+      delete req.headers.authorization;
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      return handle(req, res);
+    }).listen(Number(process.env.PORT ?? 3000), '0.0.0.0');
+  }
+}

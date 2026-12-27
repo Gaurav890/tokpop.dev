@@ -4,6 +4,7 @@ import { ensureDb } from '../../../../../db/ensure';
 import { sessionCookieName, signSession } from '../../../../../lib/auth';
 import { hmac, sealJson, secureEqual } from '../../../../../lib/crypto';
 import { authReturnPath } from '../../../../../lib/auth-return-path';
+import { installationFixture } from '../../../../../lib/staging-fixture.mjs';
 
 type GitHubUser = { id: number; login: string; name: string | null; avatar_url: string };
 
@@ -32,17 +33,20 @@ export async function GET(request: NextRequest) {
   const github = await userResponse.json() as GitHubUser;
   if (!userResponse.ok || !github.id || !github.login) return NextResponse.json({ error: 'GitHub identity lookup failed.' }, { status: 502 });
 
+  const fixture = installationFixture();
+  if (fixture && String(github.id) !== fixture.owner)
+    return NextResponse.json({ error: 'This account is outside the staging fixture.' }, { status: 403 });
   await ensureDb();
   const now = new Date().toISOString();
   const proposedId = `github:${github.id}`;
-  const encryptedToken = await sealJson({ token: tokenBody.access_token }, sessionSecret);
+  const encryptedToken = fixture ? null : await sealJson({ token: tokenBody.access_token }, sessionSecret);
   const account = await env.DB.prepare(`INSERT INTO users (id, github_id, github_login, display_name, avatar_url, github_token_ciphertext, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(github_id) DO UPDATE SET github_login=excluded.github_login, display_name=excluded.display_name, avatar_url=excluded.avatar_url, github_token_ciphertext=excluded.github_token_ciphertext, updated_at=excluded.updated_at RETURNING id, account_generation`)
     .bind(proposedId, String(github.id), github.login, github.name ?? github.login, github.avatar_url, encryptedToken, now, now).first<{ id: string; account_generation: string }>();
   if (!account) throw new Error('Account could not be resolved.');
   const userId = account.id;
-  if (request.cookies.get('anp_auth_storage')?.value === '1') await env.DB.prepare(`INSERT INTO github_storage (user_id,scopes) VALUES (?,?) ON CONFLICT(user_id) DO UPDATE SET scopes=excluded.scopes`).bind(userId, tokenBody.scope ?? '').run();
+  if (!fixture && request.cookies.get('anp_auth_storage')?.value === '1') await env.DB.prepare(`INSERT INTO github_storage (user_id,scopes) VALUES (?,?) ON CONFLICT(user_id) DO UPDATE SET scopes=excluded.scopes`).bind(userId, tokenBody.scope ?? '').run();
 
   const session = await signSession({ userId, generation: account.account_generation, authenticatedAt: Math.floor(Date.now()/1000), login: github.login, name: github.name ?? github.login, avatarUrl: github.avatar_url, exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 30 });
   const returnTo = request.cookies.get('anp_auth_return')?.value;

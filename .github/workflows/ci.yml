@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, staging]
 
 permissions:
   contents: read
@@ -53,11 +53,14 @@ jobs:
         run: jq -e '[.testResults[].assertionResults[] | select(.title == "route discovery sentinel checks live and ready independently" and .status == "passed")] | length == 1' "$RUNNER_TEMP/routes.json"
 
   postgres:
+    strategy:
+      matrix:
+        version: ['15.14', '18.7']
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
       postgres:
-        image: postgres:15.14
+        image: postgres:${{ matrix.version }}
         env:
           POSTGRES_PASSWORD: fixture
         ports:

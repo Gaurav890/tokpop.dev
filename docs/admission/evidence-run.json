@@ -1,0 +1,262 @@
+{
+  "task": "csv.parse@1",
+  "status": "unpublished",
+  "review": "Independent corpus and methodology review pending.",
+  "runtime": "Linux x64 containers under desktop emulation",
+  "measurement": "One public warm-up followed by three shuffled repetitions of 100 parents per cell.",
+  "billed_amount": null,
+  "measured_cases": 2100,
+  "warmup_cases": 7,
+  "cells": [
+    {
+      "sample": "matrix",
+      "package": "@fast-csv/parse",
+      "version": "5.0.5",
+      "node": "22.13.0",
+      "suite": "9d2c5861abda3dc3b49d307c09cd61d1d6c4efaa52334220a77ec864df4155de",
+      "image": "sha256:0143748703aa6dd5fd31628112aa879ad94b515b48296cbfb3853971dd096a59",
+      "base_image": "sha256:87608ec5109795be954baa2f5b0b6da1911423d8b44b58fecda31f81d28bfc0f",
+      "controller_sha256": "4086c3ced5e8e184f865b62eed94fe4289eb78ce1c8732c376edb27e0594aecf",
+      "receipt_sha256": "2e948810c4c681b8cd7070ba98d191b70046cc8ed97225c44f8254c4ae9639a4",
+      "observed_at": "2026-12-27T07:34:35.056Z",
+      "parents": 100,
+      "passed": 93,
+      "grade_counts": {
+        "pass": 93,
+        "timeout": 4,
+        "fail": 3
+      },
+      "keep_ids": true,
+      "measured_cases": 300,
+      "successful_case_p95_ms": 1261.04,
+      "peak_observed_kib": 68160,
+      "measured_job_cases": [
+        100,
+        100,
+        100
+      ],
+      "measured_job_seconds": [
+        57.128,
+        59.636,
+        53.311
+      ],
+      "jobs_over_60_seconds": 0,
+      "warmup_and_retry_inclusive_sandbox_seconds": 171.518,
+      "infrastructure_faults": 0
+    },
+    {
+      "sample": "matrix",
+      "package": "csv-parse",
+      "version": "6.1.0",
+      "node": "22.13.0",
+      "suite": "9d2c5861abda3dc3b49d307c09cd61d1d6c4efaa52334220a77ec864df4155de",
+      "image": "sha256:e7c1c1efe9cc0b9643d440cd94c54b584f31421c0f3c70c847f92d6a7d2e266d",
+      "base_image": "sha256:87608ec5109795be954baa2f5b0b6da1911423d8b44b58fecda31f81d28bfc0f",
+      "controller_sha256": "4086c3ced5e8e184f865b62eed94fe4289eb78ce1c8732c376edb27e0594aecf",
+      "receipt_sha256": "e4fa1358f1f67f1f9c1fcaa1bea555eff90c8ae9e22e9f067d307271cddf111a",
+      "observed_at": "2026-12-27T07:36:38.317Z",
+      "parents": 100,
+      "passed": 100,
+      "grade_counts": {
+        "pass": 100
+      },
+      "keep_ids": true,
+      "measured_cases": 300,
+      "successful_case_p95_ms": 726.541,
+      "peak_observed_kib": 66136,
+      "measured_job_cases": [
+        100,
+        100,
+        100
+      ],
+      "measured_job_seconds": [
+        39.231,
+        37.962,
+        44.425
+      ],
+      "jobs_over_60_seconds": 0,
+      "warmup_and_retry_inclusive_sandbox_seconds": 122.935,
+      "infrastructure_faults": 0
+    },
+    {
+      "sample": "matrix",
+      "package": "papaparse",
+      "version": "5.5.3",
+      "node": "22.13.0",
+      "suite": "9d2c5861abda3dc3b49d307c09cd61d1d6c4efaa52334220a77ec864df4155de",
+      "image": "sha256:ba8dcec483dd899e14466131e076bc514869a849becbad950245323d23467a15",
+      "base_image": "sha256:87608ec5109795be954baa2f5b0b6da1911423d8b44b58fecda31f81d28bfc0f",
+      "controller_sha256": "4086c3ced5e8e184f865b62eed94fe4289eb78ce1c8732c376edb27e0594aecf",
+      "receipt_sha256": "92d2ff47f7d108911c539b52929136a535786a63070fc701eff76020b4fc5794",
+      "observed_at": "2026-12-27T07:38:17.747Z",
+      "parents": 100,
+      "passed": 97,
+      "grade_counts": {
+        "pass": 97,
+        "fail": 3
+      },
+      "keep_ids": true,
+      "measured_cases": 300,
+      "successful_case_p95_ms": 399.806,
+      "peak_observed_kib": 64660,
+      "measured_job_cases": [
+        100,
+        100,
+        100
+      ],
+      "measured_job_seconds": [
+        32.042,
+        32.198,
+        32.539
+      ],
+      "jobs_over_60_seconds": 0,
+      "warmup_and_retry_inclusive_sandbox_seconds": 99.16,
+      "infrastructure_faults": 0
+    },
+    {
+      "sample": "matrix",
+      "package": "@fast-csv/parse",
+      "version": "5.0.5",
+      "node": "24.12.0",
+      "suite": "9d2c5861abda3dc3b49d307c09cd61d1d6c4efaa52334220a77ec864df4155de",
+      "image": "sha256:5bfe3d7f853fa99e104969c60e47ba0a6ada76aba815d39ab3cfdfc5fe015355",
+      "base_image": "sha256:6d8047885b91084ceff824c02950be237dafcbfd3d1b6e69d49c919868e806be",
+      "controller_sha256": "4086c3ced5e8e184f865b62eed94fe4289eb78ce1c8732c376edb27e0594aecf",
+      "receipt_sha256": "f2ddc06b4edbba94f5069a2f944d44093ec09df0be0cfd4a99a21ea484f84244",
+      "observed_at": "2026-12-27T07:41:19.716Z",
+      "parents": 100,
+      "passed": 97,
+      "grade_counts": {
+        "pass": 97,
+        "fail": 3
+      },
+      "keep_ids": true,
+      "measured_cases": 300,
+      "successful_case_p95_ms": 821.475,
+      "peak_observed_kib": 74140,
+      "measured_job_cases": [
+        100,
+        100,
+        100
+      ],
+      "measured_job_seconds": [
+        56.379,
+        62.835,
+        60.28
+      ],
+      "jobs_over_60_seconds": 2,
+      "warmup_and_retry_inclusive_sandbox_seconds": 181.693,
+      "infrastructure_faults": 0
+    },
+    {
+      "sample": "matrix",
+      "package": "csv-parse",
+      "version": "6.1.0",
+      "node": "24.12.0",
+      "suite": "9d2c5861abda3dc3b49d307c09cd61d1d6c4efaa52334220a77ec864df4155de",
+      "image": "sha256:735183828e42c832ca50926fba1c59e55259414effa0a75ab7429b0e61a6d1da",
+      "base_image": "sha256:6d8047885b91084ceff824c02950be237dafcbfd3d1b6e69d49c919868e806be",
+      "controller_sha256": "4086c3ced5e8e184f865b62eed94fe4289eb78ce1c8732c376edb27e0594aecf",
+      "receipt_sha256": "788b090fb551a348a35f7b2dd68d3493e2df9c47bdda63ad457fe0b3083a5b30",
+      "observed_at": "2026-12-27T07:43:57.414Z",
+      "parents": 100,
+      "passed": 100,
+      "grade_counts": {
+        "pass": 100
+      },
+      "keep_ids": true,
+      "measured_cases": 300,
+      "successful_case_p95_ms": 811.07,
+      "peak_observed_kib": 71212,
+      "measured_job_cases": [
+        100,
+        100,
+        100
+      ],
+      "measured_job_seconds": [
+        57.246,
+        50.406,
+        47.538
+      ],
+      "jobs_over_60_seconds": 0,
+      "warmup_and_retry_inclusive_sandbox_seconds": 157.345,
+      "infrastructure_faults": 0
+    },
+    {
+      "sample": "matrix",
+      "package": "papaparse",
+      "version": "5.5.3",
+      "node": "24.12.0",
+      "suite": "9d2c5861abda3dc3b49d307c09cd61d1d6c4efaa52334220a77ec864df4155de",
+      "image": "sha256:d5e68b5b14b6a97a83359b3ca580b80ef4d895a35c3620e0d13a743111434df7",
+      "base_image": "sha256:6d8047885b91084ceff824c02950be237dafcbfd3d1b6e69d49c919868e806be",
+      "controller_sha256": "4086c3ced5e8e184f865b62eed94fe4289eb78ce1c8732c376edb27e0594aecf",
+      "receipt_sha256": "0d645dd498606a4013f72de1c35e83a19dffd079abe463f081296d3fa403a192",
+      "observed_at": "2026-12-27T07:46:34.614Z",
+      "parents": 100,
+      "passed": 97,
+      "grade_counts": {
+        "pass": 97,
+        "fail": 3
+      },
+      "keep_ids": true,
+      "measured_cases": 300,
+      "successful_case_p95_ms": 775.668,
+      "peak_observed_kib": 68860,
+      "measured_job_cases": [
+        100,
+        100,
+        100
+      ],
+      "measured_job_seconds": [
+        48.987,
+        49.803,
+        56.47
+      ],
+      "jobs_over_60_seconds": 0,
+      "warmup_and_retry_inclusive_sandbox_seconds": 156.944,
+      "infrastructure_faults": 0
+    },
+    {
+      "sample": "smaller-batches",
+      "package": "@fast-csv/parse",
+      "version": "5.0.5",
+      "node": "24.12.0",
+      "suite": "9d2c5861abda3dc3b49d307c09cd61d1d6c4efaa52334220a77ec864df4155de",
+      "image": "sha256:5bfe3d7f853fa99e104969c60e47ba0a6ada76aba815d39ab3cfdfc5fe015355",
+      "base_image": "sha256:6d8047885b91084ceff824c02950be237dafcbfd3d1b6e69d49c919868e806be",
+      "controller_sha256": "8bbb7d734f30a41bb628f74acdbb1448ac1714d905845ffe740d5a159491608f",
+      "receipt_sha256": "ca5829c07ed6e2a6914b06921e1543afef838bf9eba5ed8107c6cfb23cb67fa5",
+      "observed_at": "2026-12-27T07:51:17.616Z",
+      "parents": 100,
+      "passed": 97,
+      "grade_counts": {
+        "pass": 97,
+        "fail": 3
+      },
+      "keep_ids": true,
+      "measured_cases": 300,
+      "successful_case_p95_ms": 1092.033,
+      "peak_observed_kib": 74552,
+      "measured_job_cases": [
+        50,
+        50,
+        50,
+        50,
+        50,
+        50
+      ],
+      "measured_job_seconds": [
+        33.088,
+        29.297,
+        37.324,
+        34.175,
+        27.431,
+        32.785
+      ],
+      "jobs_over_60_seconds": 0,
+      "warmup_and_retry_inclusive_sandbox_seconds": 196.444,
+      "infrastructure_faults": 0
+    }
+  ]
+}

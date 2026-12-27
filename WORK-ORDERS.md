@@ -30,6 +30,32 @@ First delivery committed locally as `c5cc95a`. The M01 data-map review is still 
 - [x] D08 implementation — Froze 100 original parent cases with 20 restricted bodies. All 11 evidence checks passed with the restricted partition supplied. Three pinned candidate adapters also ran the 80 public parents three times each. Independent human review, corpus independence approval and production qualification remain open. [Suite and custody](docs/admission/csv-evidence.md).
 - [x] M02 — Extracted counter projection, daily compatibility, sealed-event deduplication, deltas and decimal valuation. The locally packed 0.2.4 candidate and copied scheduler reproduced the frozen 0.2.3 activity batch apart from the release version. The hosted install command remains pinned to 0.2.3.
 
+Second delivery committed locally as `3b18ef7`.
+
+## Third delivery
+
+- [x] D09 implementation — Staged the three frozen parser versions on two digest-pinned Linux runtimes, ran external grading, and tested immutable snapshot storage, independent approvals, eligibility expiry and withdrawal. The genuine suite awaits independent corpus and methodology review. [Worker and publication](docs/admission/evidence-worker.md).
+- [x] D10 — Published rules intersect across enterprise, organization and repository scopes. Draft simulation covers hypothetical and retained evaluations. The active evaluator ignored drafts, and competing publications produced one new revision and one HTTP 409. [Policy API](docs/admission/staged-foundations.md).
+- [x] D15 implementation — The private App registration configuration, owner-bound one-use callback, installation inventory, raw signature verification, durable inbox and fenced invalidation are implemented. Unknown installations, invalid signatures, duplicate deliveries and suspension passed the fixture checks. The hosted rehearsal is scoped to one owner, organization and repository. A real provider installation is open. [Installation flow](docs/admission/staged-foundations.md).
+- [x] M03 — Explicit file readers cover dedicated Claude, exec JSON and App Server sessions. Seven file-based regressions cover duplicate finals, retries, model changes, cache tiers, limits, children, resets, truncation and substituted files. [Supported inputs](docs/metering/dedicated-intake.md).
+- [x] M04 — Scoped device and run grants, lease renewal and idempotent intake passed PostgreSQL integration tests. The tests cover cross-tenant reads, duplicate batches, event revisions, partial rollback, quarantined conflicts, gaps, revocation, tombstones, quotas and account deletion. [Run intake](docs/metering/dedicated-intake.md).
+
+This delivery includes all five implementations. Pushes to the staging branch run the application, route and PostgreSQL CI jobs. The team-protected Vercel staging frontend calls the Railway staging API and its private PostgreSQL database. [Staging configuration and verification](docs/staging.md).
+
+## Third-delivery verification
+
+| Check | Result |
+| --- | --- |
+| Clean install and build | Frozen offline install passed on Node 22.13.0 and pnpm 9.15.9. Typecheck passed. The local release build generated 45 static pages. |
+| Application and package tests | 347 tests passed across 60 files with the restricted evidence partition supplied. The route-discovery check found exactly one passing sentinel. |
+| Database release and integration | All 23 tests passed on PostgreSQL 15.14 and all 23 passed on PostgreSQL 18.7. Fresh and historic installations reached revision `0008_run_account_lifecycle`. Drizzle snapshot validation passed. |
+| Lint and dependency audit | Zero lint errors and one existing settings navigation warning. The production dependency audit reported no known vulnerabilities. |
+| Isolated CSV worker | Six parser/runtime combinations completed 1,800 measured cases. The affected Node 24 cell completed another 300 in smaller batches. The longest corrected job took 37.32 seconds. Immutable receipt storage, approval, publication, expiry and withdrawal were exercised with synthetic reviewers. [Execution receipts](docs/admission/evidence-run.json). |
+| Installation rehearsal | Seven loopback HTTP checks exercised the optional fixture mode. Database tests verified owner-only sign-in, concurrent provisioning, single-use installation state, repository scoping and signed webhook handling using synthetic identities. |
+| Hosted staging | The paired release passed all eleven Railway route checks. The Vercel staging homepage and example image rendered in a signed-in browser, and database readiness returned OK through the frontend. The preceding Railway build also passed desktop and mobile navigation at 390 and 1280 px. [Deployment and staging instructions](docs/staging.md). |
+
+Open acceptance items include independent human review of the CSV corpus and methodology, a real GitHub App installation against a named test organization and repository, metering owner review and provider certification, hosted CI and a restored-production database rehearsal. Production deployment, billing activation and live user telemetry are disabled.
+
 ## Second-delivery verification
 
 The complete suite ran from a clean source copy on Node 22.13.0 and pnpm 9.15.9. All test records, user sessions and database instances were synthetic.
@@ -47,7 +73,7 @@ The complete suite ran from a clean source copy on Node 22.13.0 and pnpm 9.15.9.
 | `pnpm lint` | Zero errors and one existing internal-navigation warning at `app/settings/privacy/settings-form.tsx` |
 | Chromium against the loopback build | Guest and member dashboards, /card, five disabled routes, legacy MCP, mobile settings, scope-specific consent, one successful concurrent token exchange, and stale-session handling passed. External browser requests were blocked. |
 
-Outstanding acceptance includes independent review of the CSV parents and their provenance, owner review of the metering data map, hosted CI and a restored-production database rehearsal. Source-ready follow-on orders are D09 (evidence worker), D10 (policy), D15 (installation foundations), M03 (dedicated readers) and M04 (run intake). Evidence publication depends on independent review and worker isolation.
+Outstanding acceptance includes independent review of the CSV parents and their provenance, owner review of the metering data map, hosted CI and a restored-production database rehearsal. At the close of the second delivery, the next orders were D09 (evidence worker), D10 (policy), D15 (installation foundations), M03 (dedicated readers) and M04 (run intake). Evidence publication depends on independent review and worker isolation.
 
 ## First-delivery verification
 
@@ -73,13 +99,10 @@ The handoff stays outside the repository. New decision and metering code has no 
 
 | Order | Deliverable | Prerequisites |
 | --- | --- | --- |
-| D09 | Isolated evidence worker and release | D02, D08 |
-| D10 | Policy publication and simulation | D03, D05 |
 | D11 | Selection, admission and replay | D03, D10 |
 | D12 | Scoped decision and binding API | D05, D09, D11 |
 | D13 | Packaged decision client and device linking | D06, D07, D12 |
 | D14 | Local protocol and hook adapters | D13 |
-| D15 | Staged repository installation and inbox | D05 |
 | D16 | Pinned-tree preview | D06, D07, D11, D15 |
 | D17 | Resolver, evidence and setup screens | D04, D12, D14 |
 | D18 | Repository onboarding and rule verification | D04, D15, D16 |
@@ -93,8 +116,6 @@ The handoff stays outside the repository. New decision and metering code has no 
 | D26 | Consented preview cohort | D17, D18, D22, D24 |
 | D27 | Owner-authorized paid canaries | D20, D23, D25, D26, M12 |
 | D28 | GA evidence review | D27 |
-| M03 | Dedicated source readers | M02 |
-| M04 | Run intake, grants and storage | M01, D05 |
 | M05 | Local run commands and consent | M03, M04, D13 |
 | M06 | Rate catalog and decimal valuation | M04 |
 | M07 | Trusted assertion and delivery linkage | M04, D21 |

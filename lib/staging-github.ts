@@ -1,0 +1,94 @@
+import { createAppAuth } from '@octokit/auth-app';
+import { permissions } from '../packages/github-app/registration.mjs';
+import { reject } from './staged-api';
+
+export function providerId(value: unknown): string {
+  if (!(
+    (typeof value === 'number' && Number.isSafeInteger(value) && value > 0) ||
+    (typeof value === 'string' && /^[1-9]\d{0,15}$/.test(value) && Number.isSafeInteger(Number(value)))
+  ))
+    reject(422, 'INVALID_PROVIDER_ID');
+  return String(value);
+}
+export function appSettings() {
+  const appId = process.env.TOKPOP_APP_ID,
+    slug = process.env.TOKPOP_APP_SLUG,
+    origin = process.env.TOKPOP_APP_ORIGIN;
+  if (!appId || !slug || !/^[a-z0-9-]+$/.test(slug) || !origin || new URL(origin).origin !== origin)
+    reject(503, 'APP_CONFIGURATION');
+  return { appId: providerId(appId), slug, origin };
+}
+export type InstallProof = {
+  app: string;
+  installation: string;
+  owner: string;
+  repository: string;
+  githubUser: string;
+};
+async function api(path: string, token: string) {
+  const response = await fetch('https://api.github.com' + path, {
+    cache: 'no-store',
+    redirect: 'error',
+    signal: AbortSignal.timeout(6000),
+    headers: {
+      Authorization: 'Bearer ' + token,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+    },
+  });
+  if (!response.ok)
+    reject(response.status === 403 || response.status === 404 ? 403 : 503, 'INSTALLATION_UNVERIFIED');
+  return response.json();
+}
+export async function verifyInstallation(
+  code: string,
+  installation: string,
+  repository: string,
+): Promise<InstallProof> {
+  const { appId, origin } = appSettings();
+  const privateKey = process.env.TOKPOP_APP_PRIVATE_KEY,
+    clientId = process.env.TOKPOP_APP_CLIENT_ID,
+    clientSecret = process.env.TOKPOP_APP_CLIENT_SECRET;
+  if (!privateKey || !clientId || !clientSecret) reject(503, 'APP_CONFIGURATION');
+  const auth = createAppAuth({ appId, privateKey, clientId, clientSecret });
+  const jwt = await auth({ type: 'app' });
+  const info = await api('/app/installations/' + providerId(installation), jwt.token);
+  if (
+    providerId(info.id) !== installation ||
+    providerId(info.app_id) !== appId ||
+    info.account?.type !== 'Organization' ||
+    info.suspended_at !== null ||
+    info.repository_selection !== 'selected' ||
+    !info.permissions ||
+    Object.keys(info.permissions).length !== Object.keys(permissions).length ||
+    !Object.entries(permissions).every(([k, v]) => info.permissions[k] === v)
+  )
+    reject(403, 'INSTALLATION_UNVERIFIED');
+  const user = await auth({ type: 'oauth-user', code, redirectUrl: origin + '/api/v2/installations/callback' });
+  const [identity, repo] = await Promise.all([
+    api('/user', user.token),
+    api('/repositories/' + providerId(repository), user.token),
+  ]);
+  if (
+    repo.permissions?.admin !== true ||
+    providerId(repo.id) !== repository ||
+    providerId(repo.owner?.id) !== providerId(info.account.id)
+  )
+    reject(403, 'MANAGEMENT_REQUIRED');
+  const scoped = await auth({
+    type: 'installation',
+    installationId: Number(installation),
+    repositoryIds: [Number(repository)],
+    permissions: { metadata: 'read' },
+  });
+  const inventory = await api('/installation/repositories?per_page=2', scoped.token);
+  if (inventory.total_count !== 1 || providerId(inventory.repositories?.[0]?.id) !== repository)
+    reject(403, 'INSTALLATION_UNVERIFIED');
+  return {
+    app: appId,
+    installation,
+    owner: providerId(info.account.id),
+    repository,
+    githubUser: providerId(identity.id),
+  };
+}

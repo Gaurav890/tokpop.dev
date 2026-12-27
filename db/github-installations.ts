@@ -1,0 +1,117 @@
+import { getDatabase } from './client';
+import { audit, context } from './tenant-authority';
+import { freshSession, type GitHubSession } from '../lib/auth';
+import { randomToken, sha256 } from '../lib/crypto';
+import { appSettings, providerId, verifyInstallation } from '../lib/staging-github';
+import { reject } from '../lib/staged-api';
+import { installationFixture } from '../lib/staging-fixture.mjs';
+import type { PoolClient } from 'pg';
+async function owner(tx: PoolClient, tenant: string, user: GitHubSession) {
+  if (!freshSession(user)) reject(401, 'REAUTHENTICATE');
+  await context(tx, tenant);
+  const { rows } = await tx.query(
+    `SELECT u.github_id FROM memberships m JOIN users u ON u.id=m.user_id AND u.account_generation=m.account_generation
+    WHERE m.tenant_id=$1 AND m.user_id=$2 AND m.account_generation=$3 AND m.role='owner' FOR SHARE OF u,m`,
+    [tenant, user.userId, user.generation],
+  );
+  if (!rows.length) reject(404, 'UNAVAILABLE');
+  const fixture = installationFixture();
+  if (fixture && (fixture.organization !== tenant || fixture.owner !== rows[0].github_id))
+    reject(404, 'UNAVAILABLE');
+  return rows[0].github_id;
+}
+export async function startInstall(user: GitHubSession, tenant: string, repository: string, target: string) {
+  providerId(tenant);
+  providerId(repository);
+  const fixture = installationFixture();
+  if (fixture && fixture.repository !== repository) reject(404, 'UNAVAILABLE');
+  if (
+    typeof target !== 'string' ||
+    !/^[A-Za-z0-9][A-Za-z0-9._/-]{0,200}$/.test(target) ||
+    target.includes('..')
+  )
+    reject(422, 'INVALID_TARGET');
+  const url = new URL('https://github.com/apps/' + appSettings().slug + '/installations/new');
+  const state = tenant + '.' + randomToken();
+  await getDatabase().transaction(async (tx) => {
+    await owner(tx, tenant, user);
+    await tx.query(
+      `INSERT INTO install_states(tenant_id,state_hash,user_id,account_generation,repository,target,expires_at)
+      VALUES($1,$2,$3,$4,$5,$6,now()+interval '10 minutes')`,
+      [tenant, await sha256(state), user.userId, user.generation, repository, target],
+    );
+  });
+  url.searchParams.set('state', state);
+  return url.href;
+}
+export async function finishInstall(
+  user: GitHubSession,
+  state: string,
+  installation: string,
+  code: string,
+  verify = verifyInstallation,
+) {
+  if (!/^[1-9]\d{0,15}\.[A-Za-z0-9_-]{43}$/.test(state) || !code || code.length > 512)
+    reject(403, 'INVALID_CALLBACK');
+  providerId(installation);
+  const tenant = state.split('.')[0],
+    { appId } = appSettings();
+  // Consume state before contacting the provider. A failed verification requires a fresh attempt.
+  const pending = await getDatabase().transaction(async (tx) => {
+    await owner(tx, tenant, user);
+    const { rows } = await tx.query(
+      `DELETE FROM install_states WHERE tenant_id=$1 AND state_hash=$2 AND user_id=$3
+      AND account_generation=$4 AND expires_at>now() RETURNING repository,target`,
+      [tenant, await sha256(state), user.userId, user.generation],
+    );
+    if (!rows.length) reject(403, 'INVALID_CALLBACK');
+    const fixture = installationFixture();
+    if (fixture && rows[0].repository !== fixture.repository) reject(403, 'INVALID_CALLBACK');
+    return rows[0];
+  });
+  return getDatabase().transaction(async (tx) => {
+    const github = await owner(tx, tenant, user);
+    await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1,15))', [installation]);
+    const proof = await verify(code, installation, pending.repository);
+    if (
+      proof.app !== appId ||
+      proof.githubUser !== github ||
+      proof.installation !== installation ||
+      proof.repository !== pending.repository ||
+      proof.owner !== tenant
+    )
+      reject(403, 'INSTALLATION_UNVERIFIED');
+    await tx.query('INSERT INTO installation_routes VALUES($1,$2) ON CONFLICT DO NOTHING', [
+      installation,
+      tenant,
+    ]);
+    const route = await tx.query('SELECT tenant_id FROM installation_routes WHERE installation=$1', [
+      installation,
+    ]);
+    if (route.rows[0]?.tenant_id !== tenant) reject(404, 'UNAVAILABLE');
+    const { rows } = await tx.query(
+      `INSERT INTO app_installations(tenant_id,installation,app,generation,state) VALUES($1,$2,$3,1,'active')
+      ON CONFLICT(tenant_id,installation) DO UPDATE SET state='active',verified_at=now()
+      WHERE app_installations.app=excluded.app AND app_installations.state<>'deleted' RETURNING generation`,
+      [tenant, installation, appId],
+    );
+    if (!rows.length) reject(403, 'INSTALLATION_UNVERIFIED');
+    const generation = rows[0].generation;
+    const bound = await tx.query(
+      `INSERT INTO installed_repositories VALUES($1,$2,$3,$4,$5) ON CONFLICT(tenant_id,repository)
+      DO UPDATE SET installation=excluded.installation,generation=excluded.generation,target=excluded.target
+      WHERE installed_repositories.installation=excluded.installation OR EXISTS (SELECT 1 FROM app_installations old
+        WHERE old.tenant_id=installed_repositories.tenant_id AND old.installation=installed_repositories.installation AND old.state='deleted')`,
+      [tenant, pending.repository, installation, generation, pending.target],
+    );
+    if (!bound.rowCount) reject(409, 'REPOSITORY_BOUND');
+    await tx.query(
+      `INSERT INTO repository_access VALUES($1,$2,$3,$4,$5,'write',now()+interval '15 minutes')
+      ON CONFLICT(tenant_id,user_id,account_generation,repository) DO UPDATE SET installation_generation=excluded.installation_generation,
+      access_level=excluded.access_level,expires_at=excluded.expires_at`,
+      [tenant, user.userId, user.generation, pending.repository, generation],
+    );
+    await audit(tx, user, tenant, 'installation.verified', installation);
+    return { repository: pending.repository, generation };
+  });
+}

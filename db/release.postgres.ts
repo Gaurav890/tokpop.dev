@@ -273,3 +273,577 @@ it('accepts identity only from the signed account and preserves Unicode display 
   expect(await verifySession(signed+'.unused')).toBeNull();
   expect(await resolveAccountSession({...session,generation:randomUUID()})).toBeNull();
 });
+
+it('requires two independent evidence reviewers and withdraws the pointer while retaining bytes and scheduling rechecks', async () => {
+  await migrate(pool);
+  const { storeSnapshot, summarize, approveSnapshot, publishSnapshot, withdrawSnapshot, currentEvidence } =
+    await import('../packages/csv-evidence/worker/release.mjs');
+  const { cellManifest } = await import('../packages/csv-evidence/src/grader.mjs');
+  const { canonical, runtimes } = await import('../packages/csv-evidence/worker/stage.mjs');
+  const suite = (await import('../packages/csv-evidence/fixtures/suite.json')).default;
+  const pins = (await import('../packages/csv-evidence/fixtures/candidate-inputs.json')).default;
+  const manifest = cellManifest(suite, {
+    ...pins.artifacts[1],
+    image: '1'.repeat(64),
+    node: '22.13.0',
+    platform: 'linux-x64-esm',
+    locale: 'C.UTF-8',
+    cpu: 1,
+    memory_mib: 256,
+    timeout_ms: 2500,
+    seed: 1,
+    options: pins.options,
+    adapter: pins.adapter,
+    verifier: pins.verifier,
+  });
+  const snapshot = {
+    schema: 'csv.snapshot.v1',
+    observed_at: new Date().toISOString(),
+    controller: '2'.repeat(64),
+    base_image: runtimes['22.13.0'],
+    manifest,
+    summary: { parents: 100, passed: 100, complete: true, keep_ids: true },
+    probe: { uid: 65532, readOnly: true, socketAbsent: true },
+    observations: suite.parents.map((p) => ({
+      id: p.id,
+      grade: 'pass',
+      measured: [1, 2, 3].map(() => ({ wall_ms: 1, peak_kib: 1, outcome: 'rows' })),
+    })),
+    cost: { jobs: [0, 1, 2, 3].map((repeat) => ({ repeat, status: 'completed' })) },
+  };
+  const cell = summarize(snapshot).cell,
+    tx = getDatabase();
+  const digest = await tx.transaction((c) => storeSnapshot(c, snapshot));
+  expect(await tx.transaction((c) => storeSnapshot(c, snapshot))).toBe(digest);
+  const stale = await tx.transaction((c) =>
+    storeSnapshot(c, { ...snapshot, observed_at: new Date(Date.now() - 15 * 86400000).toISOString() }),
+  );
+  const unfavorable = await tx.transaction((c) =>
+    storeSnapshot(c, {
+      ...snapshot,
+      observed_at: new Date().toISOString(),
+      summary: { ...snapshot.summary, passed: 0, keep_ids: false },
+      observations: snapshot.observations.map((p) => ({ ...p, grade: 'fail' })),
+    }),
+  );
+  const reviewerNames = [0, 1].map((i) => 'review_' + randomUUID().replaceAll('-', '') + i);
+  await expect(tx.transaction((c) => publishSnapshot(c, digest))).rejects.toThrow('Reviewed');
+  await expect(tx.transaction((c) => approveSnapshot(c, digest))).rejects.toThrow('Independent');
+  try {
+    for (const principal of reviewerNames) {
+      await pool.query(`CREATE ROLE ${principal}`);
+      await pool.query(
+        `GRANT SELECT ON evidence_snapshots,evidence_reviewers,evidence_approvals TO ${principal}`,
+      );
+      await pool.query(`GRANT INSERT ON evidence_approvals TO ${principal}`);
+      await pool.query('INSERT INTO evidence_reviewers VALUES($1)', [principal]);
+      await tx.transaction(async (c) => {
+        await c.query(`SET LOCAL SESSION AUTHORIZATION ${principal}`);
+        await approveSnapshot(c, digest);
+        await approveSnapshot(c, stale);
+        await approveSnapshot(c, unfavorable);
+        await expect(approveSnapshot(c, digest)).rejects.toThrow('Independent');
+      });
+    }
+    await expect(tx.transaction((c) => publishSnapshot(c, stale))).rejects.toThrow('Reviewed');
+    await tx.transaction((c) => publishSnapshot(c, digest));
+    expect((await currentEvidence(pool, cell))?.digest).toBe(digest);
+    await pool.query("INSERT INTO evidence_dependents VALUES($1,'open-evaluation',false)", [digest]);
+    await tx.transaction((c) => withdrawSnapshot(c, digest));
+    expect(await currentEvidence(pool, cell)).toBeNull();
+    expect((await pool.query('SELECT recheck FROM evidence_dependents')).rows[0].recheck).toBe(true);
+    expect(
+      (await pool.query('SELECT bytes FROM evidence_snapshots WHERE digest=$1', [digest])).rows[0].bytes,
+    ).toBe(canonical(snapshot));
+    await expect(pool.query("UPDATE evidence_snapshots SET bytes='changed'")).rejects.toThrow('immutable');
+    await expect(tx.transaction((c) => publishSnapshot(c, digest))).rejects.toThrow('Withdrawn');
+    await tx.transaction((c) => publishSnapshot(c, unfavorable));
+    expect(await currentEvidence(pool, cell)).toBeNull();
+    expect((await pool.query('SELECT 1 FROM evidence_releases WHERE digest=$1', [unfavorable])).rowCount).toBe(
+      1,
+    );
+  } finally {
+    for (const principal of reviewerNames) {
+      if ((await pool.query('SELECT 1 FROM pg_roles WHERE rolname=$1', [principal])).rowCount) {
+        await pool.query(`DROP OWNED BY ${principal}`);
+        await pool.query(`DROP ROLE ${principal}`);
+      }
+    }
+  }
+});
+
+it('separates drafts from admission and atomically queues a single publication during competing updates', async () => {
+  const { changePolicy, readPolicy, evaluatePublishedPolicy } = await import('./policy');
+  const { baseline } = await import('../packages/decision-contracts/src/policy');
+  const [owner, other] = await accounts();
+  await createOrganization(owner, 'policy-org');
+  await pool.query(
+    "INSERT INTO policy_evaluations(tenant_id,repository,state) VALUES('policy-org','repo','open')",
+  );
+  const draft = await changePolicy(owner, 'policy-org', {
+    op: 'draft',
+    repository: null,
+    rules: { ...baseline, deny_names: ['example'] },
+  });
+  expect((await readPolicy(owner, 'policy-org', null)).rules.deny_names).toEqual([]);
+  await expect(readPolicy(other, 'policy-org', null)).rejects.toMatchObject({ status: 404 });
+  const simulation = await changePolicy(owner, 'policy-org', {
+    op: 'simulate',
+    repository: null,
+    draft: draft.draft,
+  });
+  expect(simulation).toMatchObject({
+    simulation: true,
+    counts: { unknown: 1 },
+    sampled: 1,
+    coverage: 'partial',
+  });
+  const command = { op: 'publish', repository: null, draft: draft.draft, expected_revision: 0 };
+  const outcomes = await Promise.allSettled(
+    [1, 2].map(() => changePolicy(owner, 'policy-org', command, '"' + draft.etag + '"')),
+  );
+  expect(outcomes.filter((v) => v.status === 'fulfilled')).toHaveLength(1);
+  expect(outcomes.find((v) => v.status === 'rejected')).toMatchObject({ reason: { status: 409 } });
+  expect((await readPolicy(owner, 'policy-org', null)).rules.deny_names).toEqual(['example']);
+  expect((await pool.query('SELECT count(*)::int n FROM policy_rechecks')).rows[0].n).toBe(1);
+  const auth = await import('../lib/auth');
+  const session = vi.spyOn(auth, 'currentGitHubUser').mockResolvedValue(owner);
+  try {
+    vi.stubEnv('TOKPOP_POLICY', '1');
+    vi.stubEnv('PUBLIC_APP_URL', 'https://fixture.invalid');
+    const { POST } = await import('../app/api/v2/policies/[tenant]/[action]/route');
+    const response = await POST(
+      new Request('https://fixture.invalid/api/v2/policies/policy-org/publish', {
+        method: 'POST',
+        headers: { origin: 'https://fixture.invalid', 'if-match': '"' + draft.etag + '"' },
+        body: JSON.stringify({ repository: null, draft: draft.draft, expected_revision: 0 }),
+      }),
+      { params: Promise.resolve({ tenant: 'policy-org', action: 'publish' }) },
+    );
+    expect(response.status).toBe(409);
+  } finally {
+    session.mockRestore();
+  }
+  const vectors = (await import('../packages/decision-contracts/fixtures/v1/decision-vectors.json')).default;
+  const facts = {
+    scope: {
+      ...vectors.envelope.scope,
+      tenant: 'policy-org',
+      repository: 'repo',
+      policy_rev: 1,
+      policy_digest: (await readPolicy(owner, 'policy-org', null)).digest,
+    },
+    authority: 'pass' as const,
+    installation: 'pass' as const,
+    complete: true,
+    items: [],
+  };
+  const evaluate = () =>
+    getDatabase().transaction((tx) => evaluatePublishedPolicy(tx, 'policy-org', 'repo', facts));
+  expect((await evaluate()).result).toBe('verified_noop');
+  const weaker = await changePolicy(owner, 'policy-org', { op: 'draft', repository: null, rules: baseline });
+  expect((await evaluate()).result).toBe('verified_noop');
+  facts.scope.policy_digest = 'a'.repeat(64);
+  expect((await evaluate()).reasons).toContain('POLICY_CHANGED');
+  await expect(
+    changePolicy(
+      owner,
+      'policy-org',
+      { ...command, draft: weaker.draft, expected_revision: 1 },
+      '"' + weaker.etag + '"',
+    ),
+  ).rejects.toMatchObject({ status: 403 });
+});
+
+it('admits only the configured fixture owner and repository through the staged installation rehearsal', async () => {
+  const { GET: callback } = await import('../app/api/auth/github/callback/route');
+  const { provisionFixtureOwner } = await import('../ops/staging/server.mjs');
+  const { installationFixture } = await import('../lib/staging-fixture.mjs');
+  const { verifySession, sessionCookieName } = await import('../lib/auth');
+  const { startInstall, finishInstall } = await import('./github-installations');
+  const { receiveGithub } = await import('./github-inbox');
+  const { sign } = await import('@octokit/webhooks-methods');
+  for (const [key, value] of Object.entries({
+    RAILWAY_ENVIRONMENT_NAME: 'staging',
+    RAILWAY_ENVIRONMENT_ID: 'fixture',
+    TOKPOP_STAGE_ENVIRONMENT_ID: 'fixture',
+    TOKPOP_GITHUB_APP: '1',
+    TOKPOP_STAGE_FIXTURE_OWNER_ID: '101',
+    TOKPOP_STAGE_FIXTURE_ORG_ID: '77',
+    TOKPOP_STAGE_FIXTURE_REPO_ID: '90',
+    TOKPOP_APP_ID: '8',
+    TOKPOP_APP_SLUG: 'fixture',
+    TOKPOP_APP_ORIGIN: 'https://fixture.invalid',
+    PUBLIC_APP_URL: 'https://fixture.invalid',
+    SESSION_SECRET: 'fixture-session',
+    GITHUB_CLIENT_ID: 'fixture',
+    GITHUB_CLIENT_SECRET: 'fixture',
+    TOKPOP_APP_WEBHOOK_SECRET: 'fixture-webhook',
+  }))
+    vi.stubEnv(key, value);
+  await migrate(pool);
+  const provision = () => getDatabase().transaction((tx) => provisionFixtureOwner(tx, installationFixture()));
+  await expect(provision()).rejects.toThrow('sign in');
+  const signedState = 'fixture.' + (Math.floor(Date.now() / 1000) + 300);
+  const cookie = 'anp_oauth_state=' + signedState + '.' + (await hmac(signedState, 'fixture-session'));
+  const login = () =>
+    callback(
+      new NextRequest('https://fixture.invalid/api/auth/github/callback?state=fixture&code=fixture', {
+        headers: { cookie: cookie + '; anp_auth_storage=1' },
+      }),
+    );
+  let identity = 102;
+  const fetcher = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async (url) =>
+      Response.json(
+        String(url).endsWith('/user')
+          ? { id: identity, login: 'fixture-owner', avatar_url: '', name: 'Fixture' }
+          : { access_token: 'fixture-login-token', scope: 'read:user' },
+      ),
+    );
+  try {
+    expect((await login()).status).toBe(403);
+    expect((await pool.query('SELECT 1 FROM users')).rowCount).toBe(0);
+    identity = 101;
+    const response = await login();
+    expect(response.status).toBe(307);
+    const owner = (await verifySession(response.cookies.get(sessionCookieName)?.value))!;
+    expect(owner.userId).toBe('github:101');
+    expect(
+      (await pool.query('SELECT github_token_ciphertext FROM users')).rows[0].github_token_ciphertext,
+    ).toBeNull();
+    expect((await pool.query('SELECT 1 FROM github_storage')).rowCount).toBe(0);
+    await Promise.all([provision(), provision()]);
+    expect(
+      (await pool.query("SELECT 1 FROM audit_events WHERE action='staging.fixture_owner'")).rowCount,
+    ).toBe(1);
+    await expect(startInstall(owner, '77', '91', 'main')).rejects.toMatchObject({ status: 404 });
+    await createOrganization(owner, '78');
+    await expect(startInstall(owner, '78', '90', 'main')).rejects.toMatchObject({ status: 404 });
+    const state = new URL(await startInstall(owner, '77', '90', 'main')).searchParams.get('state')!;
+    await finishInstall(owner, state, '42', 'fixture', async () => ({
+      owner: '77',
+      app: '8',
+      installation: '42',
+      repository: '90',
+      githubUser: '101',
+    }));
+    const raw = JSON.stringify({ installation: { id: 42 }, repository: { id: 91, owner: { id: 77 } } });
+    await expect(
+      receiveGithub(raw, await sign('fixture-webhook', raw), 'push', randomUUID()),
+    ).rejects.toMatchObject({ status: 404 });
+    expect((await pool.query('SELECT 1 FROM github_inbox')).rowCount).toBe(0);
+  } finally {
+    fetcher.mockRestore();
+  }
+});
+
+it('verifies a one-use installation and durably deduplicates signed, minimized deliveries before fencing suspended access', async () => {
+  const { startInstall, finishInstall } = await import('./github-installations');
+  const { POST } = await import('../app/api/v2/webhooks/github/route');
+  const { sign } = await import('@octokit/webhooks-methods');
+  const [owner] = await accounts();
+  await pool.query("UPDATE users SET github_id='101' WHERE id=$1", [owner.userId]);
+  await createOrganization(owner, '77');
+  vi.stubEnv('TOKPOP_APP_ID', '8');
+  vi.stubEnv('TOKPOP_APP_SLUG', 'fixture');
+  vi.stubEnv('TOKPOP_APP_ORIGIN', 'https://fixture.invalid');
+  vi.stubEnv('TOKPOP_GITHUB_APP', '1');
+  vi.stubEnv('TOKPOP_APP_WEBHOOK_SECRET', 'fixture-secret');
+  const begin = async () => new URL(await startInstall(owner, '77', '90', 'main')).searchParams.get('state')!;
+  const proof = { owner: '77', app: '8', installation: '42', repository: '90', githubUser: '101' };
+  const bad = await begin();
+  await expect(finishInstall(owner, bad, '45', 'code', async () => proof)).rejects.toMatchObject({
+    status: 403,
+  });
+  await expect(finishInstall(owner, bad, '42', 'code', async () => proof)).rejects.toMatchObject({
+    status: 403,
+  });
+  const state = await begin();
+  await finishInstall(owner, state, '42', 'code', async () => proof);
+  await expect(finishInstall(owner, state, '42', 'code', async () => proof)).rejects.toMatchObject({
+    status: 403,
+  });
+  const post = async (event: string, body: unknown, id = randomUUID(), signature?: string) => {
+    const raw = JSON.stringify(body);
+    return POST(
+      new Request('https://fixture.invalid/api/v2/webhooks/github', {
+        method: 'POST',
+        body: raw,
+        headers: {
+          'x-hub-signature-256': signature ?? (await sign('fixture-secret', raw)),
+          'x-github-delivery': id,
+          'x-github-event': event,
+        },
+      }),
+    );
+  };
+  const push = {
+    ref: 'refs/heads/main',
+    installation: { id: 42 },
+    repository: { id: 90, owner: { id: 77 } },
+    after: 'a'.repeat(40),
+    before: 'b'.repeat(40),
+    commits: [{ message: 'private fixture message' }],
+  };
+  expect((await post('push', push, randomUUID(), 'sha256=' + '0'.repeat(64))).status).toBe(401);
+  expect((await post('push', { ...push, installation: { id: 888 } })).status).toBe(404);
+  const delivery = randomUUID();
+  const requests = await Promise.all([post('push', push, delivery), post('push', push, delivery)]);
+  expect((await Promise.all(requests.map((r) => r.json()))).map((x) => x.status).sort()).toEqual([
+    'accepted',
+    'duplicate',
+  ]);
+  expect((await pool.query('SELECT count(*)::int n FROM github_outbox')).rows[0].n).toBe(1);
+  expect(JSON.stringify((await pool.query('SELECT normalized FROM github_inbox')).rows)).not.toContain(
+    'private fixture message',
+  );
+  const ignored = { ...push, action: 'created' };
+  expect((await post('check_run', { ...ignored, installation: { id: 999 } })).status).toBe(404);
+  expect(await (await post('check_run', ignored)).json()).toEqual({ status: 'ignored_action' });
+  expect((await pool.query('SELECT count(*)::int n FROM github_outbox')).rows[0].n).toBe(1);
+  const binding = { tenant: '77', repository: '90', capability: 'decisions:read' as const };
+  const grant = await issueDecisionGrant(owner, binding, new Date(Date.now() + 600000));
+  expect(
+    (
+      await post('installation', {
+        installation: { id: 42, app_id: 8, account: { id: 77 } },
+        action: 'suspend',
+      })
+    ).status,
+  ).toBe(202);
+  expect((await post('push', push)).status).toBe(403);
+  await expect(withDecisionGrant(grant.token, binding, async () => true)).rejects.toThrow('unavailable');
+  expect((await post('installation', { installation: { id: 42 }, action: 'unsuspend' })).status).toBe(202);
+  expect((await post('push', push)).status).toBe(403);
+});
+
+it('scopes run enrollment, device, lease and contribution separately and commits only idempotent normalized events', async () => {
+  const { createRun, linkMeterDevice, renewLease, recordRunChoice, revokeRun } = await import('./run-intake');
+  const { POST } = await import('../app/api/v2/runs/[id]/batches/route');
+  const vectors = (await import('../packages/decision-contracts/fixtures/v1/decision-vectors.json')).default;
+  const replay = (await import('../packages/decision-contracts/fixtures/v1/meter-replay.json')).default;
+  const [owner, other] = await accounts();
+  const tenant = '77',
+    repository = '90',
+    installation = '42';
+  await createOrganization(owner, tenant);
+  await createOrganization(other, '88');
+  await pool.query("INSERT INTO installation_routes VALUES('42','77')");
+  await pool.query(
+    "INSERT INTO app_installations(tenant_id,installation,app,generation,state) VALUES('77','42','8',1,'active')",
+  );
+  await pool.query("INSERT INTO installed_repositories VALUES('77','90','42',1,'main')");
+  await pool.query("INSERT INTO repository_access VALUES($1,$2,$3,$4,1,'write',now()+interval '20 minutes')", [
+    tenant,
+    owner.userId,
+    owner.generation,
+    repository,
+  ]);
+  vi.stubEnv('TOKPOP_RUN_SHARE', '1');
+  vi.stubEnv('TOKPOP_METER_SECRET', 'fixture-key-for-independent-device-credentials');
+  const device = await linkMeterDevice(owner, tenant);
+  const choice = {
+    ...vectors.envelope,
+    scope: { ...vectors.envelope.scope, tenant, repository, installation, actor: owner.userId },
+    issued_at: new Date(Date.now() - 1000).toISOString(),
+    expires_at: new Date(Date.now() + 60000).toISOString(),
+    action: 'select',
+    selected_id: 'art_A310',
+    candidates: [
+      {
+        ...vectors.candidates.eligible,
+        evidence: {
+          ...vectors.candidates.eligible.evidence,
+          observed_at: new Date(Date.now() - 86400000).toISOString(),
+          expires_at: new Date(Date.now() + 86400000).toISOString(),
+        },
+      },
+    ],
+    candidate_set_complete: true,
+    reasons: ['MANDATORY_PASS'],
+  };
+  await getDatabase().transaction((tx) => recordRunChoice(tx, choice));
+  const input = {
+    tenant,
+    decision: choice.decision_id,
+    source: 'claude',
+    adapter: 1,
+    model: 'demo-a',
+    basis: 'subscription',
+    share: true,
+  };
+  await expect(createRun(owner, device.token, 'register', input)).rejects.toMatchObject({ status: 422 });
+  await pool.query("INSERT INTO meter_source_catalog VALUES('claude',1,'demo-a',true)");
+  await expect(createRun(other, device.token, 'register', input)).rejects.toMatchObject({ status: 404 });
+  const run = await createRun(owner, device.token, 'register', input);
+  expect(await createRun(owner, device.token, 'register', input)).toEqual(run);
+  await expect(createRun(owner, device.token, 'register', { ...input, basis: 'api' })).rejects.toMatchObject({
+    status: 409,
+  });
+  const headers = {
+    authorization: 'Bearer ' + run.grant,
+    'x-tokpop-device': device.token,
+    'x-tokpop-tenant': tenant,
+    'x-tokpop-ticket': run.ticket,
+    'x-tokpop-fence': '1',
+  };
+  const event = {
+    ...replay.batches[0].events[0],
+    event: 'a'.repeat(64),
+    span: run.span,
+    rate_key: null,
+    basis: 'subscription',
+    time_bucket_utc: new Date().toISOString(),
+  };
+  const batch = {
+    schema: 'meter.batch.v1',
+    first: 1,
+    last: 1,
+    stream: run.stream,
+    run: run.run,
+    grant_revision: 1,
+    batch: 'b1',
+    events: [event],
+  };
+  const submit = (key: string, body: string, extra: Record<string, string> = {}) =>
+    POST(
+      new Request('https://fixture.invalid/api/v2/runs/' + run.run + '/batches', {
+        method: 'POST',
+        headers: { ...headers, 'idempotency-key': key, ...extra },
+        body,
+      }),
+      { params: Promise.resolve({ id: run.run }) },
+    );
+  const raw = JSON.stringify(batch);
+  const duplicate = await Promise.all([submit('key1', raw), submit('key1', raw)]);
+  expect(duplicate.map((r) => r.status)).toEqual([202, 202]);
+  expect(await duplicate[0].json()).toEqual(await duplicate[1].json());
+  expect((await submit('key1', raw + ' ')).status).toBe(409);
+  expect((await submit('key2', JSON.stringify({ ...batch, batch: 'b2' }))).status).toBe(202);
+  expect((await submit('key3', raw, { 'x-tokpop-tenant': '88' })).status).toBe(404);
+  expect((await submit('key3', raw, { authorization: 'Bearer personal' })).status).toBe(401);
+  expect((await submit('key3', ' '.repeat(131073))).status).toBe(413);
+  const bad = await submit('key3', JSON.stringify({ ...batch, prompt: 'private source marker' }));
+  expect(bad.status).toBe(422);
+  expect(await bad.text()).not.toContain('private source marker');
+  expect(
+    (
+      await submit(
+        'key3',
+        JSON.stringify({ ...batch, batch: 'bad', events: [{ ...event, model: 'private source marker' }] }),
+      )
+    ).status,
+  ).toBe(422);
+  const correction = { ...event, seq: 2, rev: 2, supersedes: 1, units: { ...event.units, output: 8000 } };
+  expect(
+    (await submit('key3', JSON.stringify({ ...batch, batch: 'b3', first: 2, last: 2, events: [correction] })))
+      .status,
+  ).toBe(202);
+  const partial = { ...event, event: 'later', seq: 3 };
+  const conflict = { ...event, event: 'unused', rev: 2, supersedes: 1, seq: 4 };
+  expect(
+    (
+      await submit(
+        'key4',
+        JSON.stringify({ ...batch, batch: 'b4', first: 3, last: 4, events: [partial, conflict] }),
+      )
+    ).status,
+  ).toBe(409);
+  expect((await pool.query('SELECT rev FROM usage_events ORDER BY rev')).rows).toEqual([
+    { rev: 1 },
+    { rev: 2 },
+  ]);
+  expect(
+    (
+      await pool.query(
+        "SELECT count(*)::int n FROM meter_outbox WHERE kind IN ('EVENT_CONFLICT','REVISION_GAP')",
+      )
+    ).rows[0].n,
+  ).toBe(2);
+  const newLease = await renewLease(run.run, {
+    tenant,
+    grant: run.grant,
+    device: device.token,
+    ticket: run.ticket,
+    fence: 1,
+  });
+  expect((await submit('key1', raw)).status).toBe(409);
+  const fresh = { 'x-tokpop-ticket': newLease.ticket, 'x-tokpop-fence': '2' };
+  expect((await submit('key1', raw, fresh)).status).toBe(202);
+  await pool.query("UPDATE source_leases SET expires_at=now()-interval '1 second'");
+  expect((await submit('key1', raw, fresh)).status).toBe(403);
+  await pool.query("UPDATE source_leases SET expires_at=now()+interval '10 minutes'");
+  await pool.query("UPDATE app_installations SET state='suspended'");
+  expect((await submit('key1', raw, fresh)).status).toBe(404);
+  await pool.query("UPDATE app_installations SET state='active'");
+  const later = { ...event, seq: 4, event: 'local-opaque-event-to-minimize' };
+  expect(
+    (
+      await submit(
+        'range4',
+        JSON.stringify({ ...batch, batch: 'range4', first: 4, last: 4, events: [later] }),
+        fresh,
+      )
+    ).status,
+  ).toBe(202);
+  expect((await pool.query('SELECT first_seq,last_seq FROM run_gaps')).rows).toEqual([
+    { first_seq: 3, last_seq: 3 },
+  ]);
+  expect(
+    (
+      await submit(
+        'range3',
+        JSON.stringify({
+          ...batch,
+          batch: 'range3',
+          first: 3,
+          last: 3,
+          events: [{ ...later, seq: 3, event: 'another-event' }],
+        }),
+        fresh,
+      )
+    ).status,
+  ).toBe(202);
+  expect((await pool.query('SELECT first_seq FROM run_gaps')).rows).toEqual([]);
+  expect(JSON.stringify((await pool.query('SELECT event FROM usage_events')).rows)).not.toContain(later.event);
+  await pool.query(
+    `INSERT INTO meter_batches(tenant_id,run_id,stream_id,request_key,batch,body_hash,ack)
+    SELECT $1,$2,$3,'q'||n,'q'||n,'fixture','{}' FROM generate_series(1,120) n`,
+    [tenant, run.run, run.stream],
+  );
+  const quota = await submit('quota', JSON.stringify({ ...batch, batch: 'quota' }), fresh);
+  expect(quota.status).toBe(429);
+  expect(quota.headers.get('retry-after')).toBe('60');
+  expect((await submit('key1', raw, fresh)).status).toBe(202);
+  await pool.query('UPDATE effort_runs SET deleted_at=now()');
+  expect((await submit('key1', raw, fresh)).status).toBe(403);
+  await pool.query('UPDATE effort_runs SET deleted_at=null');
+  const restricted = 'meter_reader_' + randomUUID().replaceAll('-', '');
+  await pool.query(`CREATE ROLE ${restricted}`);
+  try {
+    await pool.query(`GRANT SELECT ON effort_runs,usage_events,source_leases,meter_grants TO ${restricted}`);
+    await getDatabase().transaction(async (tx) => {
+      await tx.query(`SET LOCAL ROLE ${restricted}`);
+      await tx.query("SELECT set_config('tokpop.tenant','88',true)");
+      for (const table of ['effort_runs', 'usage_events', 'source_leases', 'meter_grants'])
+        expect((await tx.query('SELECT 1 FROM ' + table)).rowCount).toBe(0);
+      await tx.query("SELECT set_config('tokpop.tenant','77',true)");
+      expect((await tx.query('SELECT 1 FROM usage_events')).rowCount).toBe(4);
+    });
+  } finally {
+    await pool.query(`DROP OWNED BY ${restricted}`);
+    await pool.query(`DROP ROLE ${restricted}`);
+  }
+  await revokeRun(owner, tenant, run.run);
+  expect((await submit('key1', raw, fresh)).status).toBe(403);
+  expect((await pool.query('SELECT count(*)::int n FROM daily_metrics')).rows[0].n).toBe(0);
+  await pool.query("INSERT INTO memberships VALUES($1,$2,$3,'owner')", [
+    tenant,
+    other.userId,
+    other.generation,
+  ]);
+  expect(await deletePersonalAccount(owner)).toBe('deleted');
+  expect((await pool.query('SELECT count(*)::int n FROM usage_events')).rows[0].n).toBe(0);
+});

@@ -7,7 +7,7 @@ type Capability = 'decisions:read' | 'decisions:create' | 'decisions:bind';
 type Binding = { tenant: string; repository: string; capability: Capability };
 export const unavailable = () => new Error('Resource unavailable.');
 
-async function context(client: PoolClient, tenant: string) {
+export async function context(client: PoolClient, tenant: string) {
   if (!tenant) throw unavailable();
   await client.query("SELECT set_config('tokpop.tenant',$1,true)", [tenant]);
 }
@@ -15,7 +15,7 @@ function roleAllows(role: string, capability: Capability) {
   if (['owner', 'editor', 'reviewer', 'member'].includes(role)) return true;
   return role === 'viewer' && capability === 'decisions:read';
 }
-async function audit(client: PoolClient, user: GitHubSession, tenant: string, action: string, resource: string) {
+export async function audit(client: PoolClient, user: GitHubSession, tenant: string, action: string, resource: string) {
   await client.query(
     'INSERT INTO audit_events(tenant_id,actor_id,account_generation,action,resource_id) VALUES($1,$2,$3,$4,$5)',
     [tenant, user.userId, user.generation, action, resource],

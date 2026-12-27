@@ -2,8 +2,8 @@ import { z } from 'zod';
 import { dependencyArtifact } from '../decision';
 import { count, digest, gitOid, id, importer, revision, task, timestamp } from '../shared';
 
-const source = z.enum(['claude', 'codex']);
-const basis = z.enum(['api', 'subscription', 'unknown']);
+export const source = z.enum(['claude', 'codex']);
+export const basis = z.enum(['api', 'subscription', 'unknown']);
 const currency = z.string().regex(/^[A-Z]{3}$/);
 const component = z.enum(['model', 'dedicated_ci', 'tool']);
 const decimal = z.string().regex(/^(?:0|[1-9]\d{0,17})(?:\.\d{1,18})?$/);

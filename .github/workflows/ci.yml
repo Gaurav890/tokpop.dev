@@ -30,6 +30,8 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm build:decision
+      - run: node packages/decision-cli/smoke.mjs
       - run: pnpm build
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/ai_native_profile

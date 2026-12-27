@@ -43,9 +43,9 @@ export const reason = z.enum(['MANDATORY_PASS', 'APPROVED_REUSE', 'ID_COERCION',
 const reasons = z.array(reason).min(1).max(20).refine((list) => new Set(list).size === list.length);
 export const decisionScope = z.strictObject({
   tenant: id, installation: id, generation: revision, repository: id, target: z.string().min(1).max(255), importer,
-  base_oid: gitOid, task, profile: id, constraints_digest: digest, policy_digest: digest, policy_rev: revision, actor: id,
+  base_oid: gitOid, task, profile: id, constraints_digest: digest, policy_digest: digest, policy_rev: revision, actor: z.union([id, z.string().regex(/^github:[1-9]\d{0,15}$/)]),
 });
-const evidence = z.strictObject({
+export const evidence = z.strictObject({
   release: id, cell: id, profile: id, adapter: id, options: z.strictObject({ coerce: z.boolean() }),
   observed_at: timestamp, expires_at: timestamp, parents: count, passed: count, independent: z.boolean(), repetitions: count,
   keep_ids: z.enum(['pass', 'fail', 'unknown']),
@@ -114,18 +114,19 @@ export const decisionReceipt = z.strictObject({
 });
 export type DecisionReceipt = z.infer<typeof decisionReceipt>;
 
-function lowerBound(passed: number, total: number) {
+export function lowerBound(passed: number, total: number) {
   const p = passed / total;
   const z = 1.96;
   return (p + z ** 2 / (2 * total) - z * Math.sqrt(p * (1 - p) / total + z ** 2 / (4 * total ** 2))) / (1 + z ** 2 / total);
 }
 
+const admissionReasons=z.array(z.union([reason,z.enum(['DENIED_SOURCE','DENIED_PACKAGE','INTEGRITY_FAILURE','DENIED_LICENSE','MANDATORY_FAILURE','SECURITY_DENIAL','STANDING_APPROVAL','AUTHORITY_UNVERIFIED','INSTALLATION_UNVERIFIED','REMOVAL_REVIEW'])])).min(1).max(40).refine(v=>new Set(v).size===v.length);
 export const admissionReceipt = z.strictObject({
   schema: z.literal('admission.v1'), scope: decisionScope, head_oid: gitOid, result: admissionResult,
-  decision_id: id.nullable(), reasons, changes: z.array(dependencyChange).max(128),
+  decision_id: id.nullable(), matched_decisions:z.array(id).min(2).max(128).refine(v=>new Set(v).size===v.length).optional(), reasons:admissionReasons, changes: z.array(dependencyChange).max(128),
 }).refine((r) => {
   if (r.result === 'verified_noop') return !r.changes.length && r.reasons.every((code) => code === 'NO_DIRECT_CHANGE');
-  if (r.result === 'allow') return r.decision_id !== null && r.changes.length > 0 && r.reasons.every((code) => code === 'EXACT_MATCH');
+  if (r.result === 'allow') return r.changes.length > 0 && r.reasons.every(code=>code==='EXACT_MATCH' || code==='STANDING_APPROVAL') && (!r.reasons.includes('EXACT_MATCH') || r.decision_id!==null || !!r.matched_decisions?.length);
   return true;
 });
 export type AdmissionReceipt = z.infer<typeof admissionReceipt>;

@@ -2,7 +2,7 @@ import { defineConfig } from 'drizzle-kit';
 
 export default defineConfig({
   out: './drizzle',
-  schema: ['./db/schema.ts', './db/tenant-schema.ts', './db/evidence-schema.ts', './db/policy-schema.ts', './db/installation-schema.ts', './db/run-schema.ts'],
+  schema: ['./db/schema.ts', './db/tenant-schema.ts', './db/evidence-schema.ts', './db/policy-schema.ts', './db/installation-schema.ts', './db/run-schema.ts', './db/decision-schema.ts'],
   dialect: 'postgresql',
   dbCredentials: {
     url: process.env.DATABASE_URL ?? 'postgresql://postgres:postgres@localhost:5432/ai_native_profile',

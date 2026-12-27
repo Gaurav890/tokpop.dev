@@ -266,3 +266,11 @@ export const runGaps = pgTable(
     tenantPolicy(),
   ],
 );
+
+// The consent receipt pins exactly the normalized spans the member previewed. Source files never enter this table.
+export const meterTransfers = pgTable('meter_transfers',{
+  tenant:tenant(),id:uuid('id').notNull(),actor:text('actor').notNull(),account:uuid('account_generation').notNull(),
+  link:uuid('link').notNull(), repository:text('repository').notNull(),secret:text('secret_hash').notNull(),plan:jsonb('plan').notNull(),
+  approved:time('approved_at'),expires:time('expires_at').notNull(),runId:uuid('run_id'),revoked:time('revoked_at'),earliest:time('earliest').notNull(),
+},t=>[primaryKey({columns:[t.tenant,t.id]}),foreignKey({columns:[t.tenant,t.actor,t.account],foreignColumns:[memberships.tenant,memberships.user,memberships.generation]}).onDelete('cascade'),
+  foreignKey({columns:[t.tenant,t.runId],foreignColumns:[effortRuns.tenant,effortRuns.run]}).onDelete('cascade'),tenantPolicy()]);

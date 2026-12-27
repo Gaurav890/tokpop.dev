@@ -1,0 +1,27 @@
+{
+  "name": "@tokpop/decision-cli",
+  "version": "0.1.0",
+  "description": "Inspect dependency changes and resolve evidence-backed choices.",
+  "type": "module",
+  "bin": {
+    "tokpop": "dist/tokpop.cjs"
+  },
+  "files": [
+    "dist/tokpop.cjs",
+    "dist/SHA256SUMS"
+  ],
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "@tokpop/decision-contracts": "workspace:*",
+    "@tokpop/dependency-diff": "workspace:*",
+    "@tokpop/resolver": "workspace:*",
+    "@tokpop/usage-core": "workspace:*",
+    "esbuild": "0.28.2",
+    "zod": "4.6.7"
+  }
+}

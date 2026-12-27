@@ -92,3 +92,23 @@ export async function verifyInstallation(
     githubUser: providerId(identity.id),
   };
 }
+
+export async function decisionRepository(installation: string, repository: string) {
+  const { appId } = appSettings(),
+    privateKey = process.env.TOKPOP_APP_PRIVATE_KEY;
+  if (!privateKey) reject(503, 'APP_CONFIGURATION');
+  const grant = await createAppAuth({ appId, privateKey })({
+    type: 'installation',
+    installationId: Number(providerId(installation)),
+    repositoryIds: [Number(providerId(repository))],
+    permissions: { contents: 'read', metadata: 'read', pull_requests: 'read' },
+  });
+  const repo = await api('/repositories/' + repository, grant.token);
+  if (providerId(repo.id) !== repository || !/^[\w.-]+\/[\w.-]+$/.test(repo.full_name))
+    reject(403, 'INSTALLATION_UNVERIFIED');
+  return {
+    name: repo.full_name as string,
+    owner: providerId(repo.owner.id),
+    read: (path: string) => api('/repos/' + repo.full_name + path, grant.token),
+  };
+}

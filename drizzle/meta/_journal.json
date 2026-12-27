@@ -64,6 +64,27 @@
       "when": 1798356884537,
       "tag": "0008_run_account_lifecycle",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798360757927,
+      "tag": "0009_decision_delivery",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798361529759,
+      "tag": "0010_run_consent",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798362885887,
+      "tag": "0011_scoped_link_capabilities",
+      "breakpoints": true
     }
   ]
 }

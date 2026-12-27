@@ -39,3 +39,5 @@ next-env.d.ts
 /outputs/
 /work/
 *.tsbuildinfo
+
+/packages/decision-cli/dist/

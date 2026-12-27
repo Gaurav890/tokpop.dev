@@ -42,6 +42,29 @@ Second delivery committed locally as `3b18ef7`.
 
 This delivery includes all five implementations. Pushes to the staging branch run the application, route and PostgreSQL CI jobs. The team-protected Vercel staging frontend calls the Railway staging API and its private PostgreSQL database. [Staging configuration and verification](docs/staging.md).
 
+Third delivery committed as `79a0a47` and pushed to `staging`. [All four CI jobs passed](https://github.com/Gaurav890/tokpop.dev/actions/runs/52081953861).
+
+## Fourth delivery
+
+- [x] D11 — Deterministic multi-profile selection, admission, explanations, pinned evidence and replay.
+- [x] D12 — Approved public evidence, browser-confirmed device links, idempotent private decisions and PR bindings with a durable check queue.
+- [x] D13 — Standalone client installed and executed from its tarball outside the repository. Verified public evidence refresh, pinned Git prechecks, device linking and removal.
+- [x] D14 — Three read-only local tools, reviewed hook plans, native denial, correction and removal.
+- [x] M05 — Foreground capture, pause, resume, retry, switch, preview, per-run browser consent, transactional sharing, revocation and local purge.
+
+### Fourth-delivery verification
+
+| Check | Result |
+| --- | --- |
+| Application and package suites | 367 tests passed across 67 files on Node 22.13.0. The route suite passed all 14 tests, including one discovery sentinel. |
+| Database | 25 integration tests passed on PostgreSQL 15.14 and 25 on PostgreSQL 18.7. Fresh and historic layouts reached `0011_scoped_link_capabilities`. The suite includes capability isolation, concurrent one-use exchanges, expired receipt replay, PR proof, rate budgets, consent, exact-preview upload and revocation. |
+| Build and static checks | Frozen install, TypeScript, Drizzle snapshot check and Next.js release build passed. Lint reported one existing navigation warning. The npm public advisory query returned zero matches across the 130 public production dependency names checked. |
+| Packaged client | The tarball installed offline outside the monorepo with zero runtime dependencies. The installed binary inspected a separate project and captured, previewed and purged both synthetic session formats. |
+| Native clients | Claude Code 2.1.358 and Codex CLI 0.180.0-alpha.5.1 passed denial, correction and removal on macOS 26.5 arm64 and in a network-isolated Linux x86-64 container. Both used local scripted providers. The native hook review menu handled trust. |
+| Hosted staging | Vercel marked commit `79a0a47` ready on the staging alias, and Railway staging database readiness returned OK. Production remains at `f40ebf7` on GitHub. [Protected staging site](https://tokpop-staging.vercel.app) |
+
+Fourth-delivery source and migrations are local. [Commands, scope and release gates](docs/admission/decision-client.md).
+
 ## Third-delivery verification
 
 | Check | Result |
@@ -54,7 +77,7 @@ This delivery includes all five implementations. Pushes to the staging branch ru
 | Installation rehearsal | Seven loopback HTTP checks exercised the optional fixture mode. Database tests verified owner-only sign-in, concurrent provisioning, single-use installation state, repository scoping and signed webhook handling using synthetic identities. |
 | Hosted staging | The paired release passed all eleven Railway route checks. The Vercel staging homepage and example image rendered in a signed-in browser, and database readiness returned OK through the frontend. The preceding Railway build also passed desktop and mobile navigation at 390 and 1280 px. [Deployment and staging instructions](docs/staging.md). |
 
-Open acceptance items include independent human review of the CSV corpus and methodology, a real GitHub App installation against a named test organization and repository, metering owner review and provider certification, hosted CI and a restored-production database rehearsal. Production deployment, billing activation and live user telemetry are disabled.
+Open acceptance items include independent human review of the CSV corpus and methodology, a real GitHub App installation against a named test organization and repository, metering owner review and provider certification and a restored-production database rehearsal. Production deployment, billing activation and live user telemetry are disabled.
 
 ## Second-delivery verification
 
@@ -99,10 +122,6 @@ The handoff stays outside the repository. New decision and metering code has no 
 
 | Order | Deliverable | Prerequisites |
 | --- | --- | --- |
-| D11 | Selection, admission and replay | D03, D10 |
-| D12 | Scoped decision and binding API | D05, D09, D11 |
-| D13 | Packaged decision client and device linking | D06, D07, D12 |
-| D14 | Local protocol and hook adapters | D13 |
 | D16 | Pinned-tree preview | D06, D07, D11, D15 |
 | D17 | Resolver, evidence and setup screens | D04, D12, D14 |
 | D18 | Repository onboarding and rule verification | D04, D15, D16 |
@@ -116,7 +135,6 @@ The handoff stays outside the repository. New decision and metering code has no 
 | D26 | Consented preview cohort | D17, D18, D22, D24 |
 | D27 | Owner-authorized paid canaries | D20, D23, D25, D26, M12 |
 | D28 | GA evidence review | D27 |
-| M05 | Local run commands and consent | M03, M04, D13 |
 | M06 | Rate catalog and decimal valuation | M04 |
 | M07 | Trusted assertion and delivery linkage | M04, D21 |
 | M08 | Provider and CI charge reconciliation | M06 |

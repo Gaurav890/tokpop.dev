@@ -20,9 +20,10 @@ const approval = z.strictObject({
   repository: id,
   target,
   importer,
-  artifact: registryArtifact,
+  artifact: z.union([registryArtifact, z.strictObject({ source:z.literal('internal'),name:registryArtifact.shape.name,reference_digest:digest })]),
+  module_path: importer.refine(p=>p!=='.').optional(),
   expires_at: timestamp,
-});
+}).refine(p=>(p.artifact.source==='internal') === (p.module_path!==undefined));
 export const rules = z.strictObject({
   registries: unique(registryArtifact.shape.registry).nullable(),
   deny_names: unique(registryArtifact.shape.name),
@@ -61,6 +62,7 @@ function coversApproval(parent: z.infer<typeof approval>, child: z.infer<typeof 
     parent.repository === child.repository &&
     parent.target === child.target &&
     parent.importer === child.importer &&
+    parent.module_path === child.module_path &&
     canonicalJson(parent.artifact) === canonicalJson(child.artifact) &&
     Date.parse(parent.expires_at) >= Date.parse(child.expires_at)
   );

@@ -21,6 +21,7 @@
     "cli": "node packages/cli/bin/anp.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=.env --env-file-if-exists=.env.local db/release/migrate.mjs",
+    "build:decision": "pnpm --filter @tokpop/decision-cli build",
     "test:app": "vitest run app",
     "test:postgres": "vitest run --config vitest.postgres.config.ts",
     "test:contracts": "vitest run packages/decision-contracts",
@@ -38,7 +39,8 @@
     "next": "16.4.5",
     "pg": "^8.23.1",
     "react": "19.2.6",
-    "react-dom": "19.2.6"
+    "react-dom": "19.2.6",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.2.1",

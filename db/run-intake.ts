@@ -103,134 +103,146 @@ function registration(value: unknown): CreateRequest {
   return v;
 }
 export async function createRun(user: GitHubSession, device: string, key: string | null, body: unknown) {
+  return getDatabase().transaction((tx) => createRunIn(tx, user, device, key, body));
+}
+export async function createRunIn(
+  tx: PoolClient,
+  user: GitHubSession,
+  device: string,
+  key: string | null,
+  body: unknown,
+  localContribution = false,
+) {
   const v = registration(body);
   if (!validKey(key)) reject(422, 'IDEMPOTENCY_KEY');
   if (!/^[A-Za-z0-9_-]{43}$/.test(device)) reject(401, 'UNAUTHENTICATED');
   const requestKey = sha(key);
-  return getDatabase().transaction(async (tx) => {
-    await member(tx, user, v.tenant);
-    const d = (
-      await tx.query(
-        `SELECT device_id FROM meter_devices WHERE tenant_id=$1 AND user_id=$2 AND account_generation=$3
+
+  await member(tx, user, v.tenant);
+  const d = (
+    await tx.query(
+      `SELECT device_id FROM meter_devices WHERE tenant_id=$1 AND user_id=$2 AND account_generation=$3
       AND token_hash=$4 AND revoked_at IS NULL FOR UPDATE`,
-        [v.tenant, user.userId, user.generation, sha(device)],
-      )
-    ).rows[0];
-    if (!d) reject(403, 'SCOPE_MISMATCH');
-    const catalog = await tx.query(
-      'SELECT 1 FROM meter_source_catalog WHERE source=$1 AND adapter=$2 AND model=$3 AND active FOR SHARE',
-      [v.source, v.adapter, v.model],
-    );
-    if (!catalog.rowCount) reject(422, 'UNSUPPORTED_MODEL');
-    const { rows } = await tx.query(
-      `SELECT c.receipt,c.repository,i.installation,i.generation,r.target FROM meter_choices c
+      [v.tenant, user.userId, user.generation, sha(device)],
+    )
+  ).rows[0];
+  if (!d) reject(403, 'SCOPE_MISMATCH');
+  const catalog = await tx.query(
+    'SELECT 1 FROM meter_source_catalog WHERE source=$1 AND adapter=$2 AND model=$3 AND active FOR SHARE',
+    [v.source, v.adapter, v.model],
+  );
+  if (!catalog.rowCount) reject(422, 'UNSUPPORTED_MODEL');
+  const { rows } = await tx.query(
+    `SELECT c.receipt,c.repository,i.installation,i.generation,r.target FROM meter_choices c
       JOIN installed_repositories r USING(tenant_id,repository) JOIN app_installations i USING(tenant_id,installation,generation)
       JOIN repository_access a ON a.tenant_id=r.tenant_id AND a.repository=r.repository AND a.installation_generation=i.generation
       WHERE c.tenant_id=$1 AND c.decision=$2 AND i.state='active' AND a.user_id=$3 AND a.account_generation=$4
       AND a.access_level='write' AND a.expires_at>now() FOR SHARE OF c,i,r,a`,
-      [v.tenant, v.decision, user.userId, user.generation],
-    );
-    if (!rows.length) reject(404, 'INACCESSIBLE');
-    const stored = rows[0],
-      parsed = decisionReceipt.safeParse(stored.receipt);
-    if (!parsed.success) reject(409, 'DECISION_CHANGED');
-    const choice = parsed.data,
-      candidate = choice.candidates.find((c) => c.artifact_id === choice.selected_id);
-    if (
-      !['select', 'reuse'].includes(choice.action) ||
-      !candidate ||
-      candidate.status !== 'eligible' ||
-      choice.scope.tenant !== v.tenant ||
-      choice.scope.actor !== user.userId ||
-      choice.decision_id !== v.decision ||
-      choice.scope.repository !== stored.repository ||
-      choice.scope.target !== stored.target ||
-      choice.scope.installation !== stored.installation ||
-      choice.scope.generation !== stored.generation
-    )
-      reject(409, 'DECISION_CHANGED');
-    const hash = sha(canonicalJson(v));
-    const prior = (
-      await tx.query(
-        `SELECT r.*,l.stream_id,l.span_id,l.fence,l.expires_at AS lease_expiry,g.revoked_at,g.expires_at AS grant_expiry,g.revision
+    [v.tenant, v.decision, user.userId, user.generation],
+  );
+  if (!rows.length) reject(404, 'INACCESSIBLE');
+  const stored = rows[0],
+    parsed = decisionReceipt.safeParse(stored.receipt);
+  if (!parsed.success) reject(409, 'DECISION_CHANGED');
+  const choice = parsed.data,
+    candidate = choice.candidates.find((c) => c.artifact_id === choice.selected_id);
+  if (
+    !['select', 'reuse'].includes(choice.action) ||
+    !candidate ||
+    candidate.status !== 'eligible' ||
+    choice.scope.tenant !== v.tenant ||
+    choice.scope.actor !== user.userId ||
+    choice.decision_id !== v.decision ||
+    choice.scope.repository !== stored.repository ||
+    choice.scope.target !== stored.target ||
+    choice.scope.installation !== stored.installation ||
+    choice.scope.generation !== stored.generation
+  )
+    reject(409, 'DECISION_CHANGED');
+  const hash = sha(canonicalJson(v));
+  const prior = (
+    await tx.query(
+      `SELECT r.*,l.stream_id,l.span_id,l.fence,l.expires_at AS lease_expiry,g.revoked_at,g.expires_at AS grant_expiry,g.revision
       FROM effort_runs r JOIN meter_grants g USING(tenant_id,run_id) JOIN source_leases l USING(tenant_id,run_id)
       WHERE r.tenant_id=$1 AND r.owner=$2 AND r.device_id=$3 AND r.request_key=$4`,
-        [v.tenant, user.userId, d.device_id, requestKey],
-      )
-    ).rows[0];
-    if (prior) {
-      if (prior.request_hash !== hash) reject(409, 'EVENT_CONFLICT');
-      if (
-        prior.deleted_at ||
-        prior.revoked_at ||
-        prior.state !== 'active' ||
-        prior.grant_expiry <= new Date() ||
-        prior.lease_expiry <= new Date() ||
-        prior.fence !== 1
-      )
-        reject(403, 'SCOPE_MISMATCH');
-      return tokens(
-        v.tenant,
-        prior.run_id,
-        d.device_id,
-        prior.stream_id,
-        prior.span_id,
-        prior.fence,
-        prior.lease_expiry,
-      );
-    }
-    if (Date.parse(choice.expires_at) <= Date.now() || Date.parse(choice.issued_at) > Date.now())
-      reject(409, 'DECISION_EXPIRED');
-    const run = randomUUID(),
-      stream = randomUUID(),
-      span = randomUUID(),
-      expires = new Date(Date.now() + 10 * 60000);
-    const receipt = tokens(v.tenant, run, d.device_id, stream, span, 1, expires);
-    await tx.query(
-      `INSERT INTO effort_runs(tenant_id,run_id,owner,account_generation,device_id,repository,installation,installation_generation,decision,state,expires_at,request_key,request_hash)
+      [v.tenant, user.userId, d.device_id, requestKey],
+    )
+  ).rows[0];
+  if (prior) {
+    if (prior.request_hash !== hash) reject(409, 'EVENT_CONFLICT');
+    if (
+      prior.deleted_at ||
+      prior.revoked_at ||
+      prior.state !== 'active' ||
+      prior.grant_expiry <= new Date() ||
+      prior.lease_expiry <= new Date() ||
+      prior.fence !== 1
+    )
+      reject(403, 'SCOPE_MISMATCH');
+    return tokens(
+      v.tenant,
+      prior.run_id,
+      d.device_id,
+      prior.stream_id,
+      prior.span_id,
+      prior.fence,
+      prior.lease_expiry,
+    );
+  }
+  if (
+    (!localContribution && Date.parse(choice.expires_at) <= Date.now()) ||
+    Date.parse(choice.issued_at) > Date.now()
+  )
+    reject(409, 'DECISION_EXPIRED');
+  const run = randomUUID(),
+    stream = randomUUID(),
+    span = randomUUID(),
+    expires = new Date(Date.now() + 10 * 60000);
+  const receipt = tokens(v.tenant, run, d.device_id, stream, span, 1, expires);
+  await tx.query(
+    `INSERT INTO effort_runs(tenant_id,run_id,owner,account_generation,device_id,repository,installation,installation_generation,decision,state,expires_at,request_key,request_hash)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'active',now()+interval '14 days',$10,$11)`,
-      [
-        v.tenant,
-        run,
-        user.userId,
-        user.generation,
-        d.device_id,
-        choice.scope.repository,
-        stored.installation,
-        stored.generation,
-        v.decision,
-        requestKey,
-        hash,
-      ],
-    );
-    await tx.query('INSERT INTO run_segments VALUES($1,$2,1,1,$3,$4,$5)', [
+    [
       v.tenant,
       run,
-      candidate.artifact_id,
-      candidate.artifact,
+      user.userId,
+      user.generation,
+      d.device_id,
+      choice.scope.repository,
+      stored.installation,
+      stored.generation,
       v.decision,
-    ]);
-    await tx.query(
-      "INSERT INTO meter_grants VALUES($1,$2,1,$3,'run:contribute',now()+interval '24 hours',null)",
-      [v.tenant, run, sha(receipt.grant)],
-    );
-    await tx.query('INSERT INTO source_leases VALUES($1,$2,$3,$4,1,1,$5,$6,$7,$8,1,$9,$10)', [
-      v.tenant,
-      run,
-      stream,
-      span,
-      v.source,
-      v.adapter,
-      v.model,
-      v.basis,
-      sha(receipt.ticket),
-      expires,
-    ]);
-    await audit(tx, user, v.tenant, 'meter.sharing_approved', run);
-    return receipt;
-  });
+      requestKey,
+      hash,
+    ],
+  );
+  await tx.query('INSERT INTO run_segments VALUES($1,$2,1,1,$3,$4,$5)', [
+    v.tenant,
+    run,
+    candidate.artifact_id,
+    candidate.artifact,
+    v.decision,
+  ]);
+  await tx.query(
+    "INSERT INTO meter_grants VALUES($1,$2,1,$3,'run:contribute',now()+interval '24 hours',null)",
+    [v.tenant, run, sha(receipt.grant)],
+  );
+  await tx.query('INSERT INTO source_leases VALUES($1,$2,$3,$4,1,1,$5,$6,$7,$8,1,$9,$10)', [
+    v.tenant,
+    run,
+    stream,
+    span,
+    v.source,
+    v.adapter,
+    v.model,
+    v.basis,
+    sha(receipt.ticket),
+    expires,
+  ]);
+  await audit(tx, user, v.tenant, 'meter.sharing_approved', run);
+  return receipt;
 }
-function tokens(
+export function tokens(
   tenant: string,
   run: string,
   device: string,
@@ -256,11 +268,12 @@ async function authorize(tx: PoolClient, run: string, a: Auth, renew = false) {
   const { rows } = await tx.query(
     `SELECT r.device_id,r.owner,r.repository,r.state,r.deleted_at,r.expires_at AS run_expiry,r.started_at,
     l.*,g.revoked_at,g.expires_at AS grant_expiry,g.revision,g.token_hash,d.token_hash AS device_hash,d.revoked_at AS device_revoked,
-    cat.active AS catalog_active,c.receipt->>'issued_at' AS decision_start
+    cat.active AS catalog_active,coalesce(t.earliest,(c.receipt->>'issued_at')::timestamptz) AS decision_start
     FROM effort_runs r JOIN meter_grants g USING(tenant_id,run_id) JOIN source_leases l USING(tenant_id,run_id)
     JOIN meter_devices d ON d.tenant_id=r.tenant_id AND d.device_id=r.device_id AND d.user_id=r.owner AND d.account_generation=r.account_generation
     JOIN memberships m ON m.tenant_id=r.tenant_id AND m.user_id=r.owner AND m.account_generation=r.account_generation
     JOIN meter_choices c ON c.tenant_id=r.tenant_id AND c.decision=r.decision
+    LEFT JOIN meter_transfers t ON t.tenant_id=r.tenant_id AND t.run_id=r.run_id
     JOIN installed_repositories p ON p.tenant_id=r.tenant_id AND p.repository=r.repository AND p.installation=r.installation AND p.generation=r.installation_generation
     JOIN app_installations i ON i.tenant_id=p.tenant_id AND i.installation=p.installation AND i.generation=p.generation
     JOIN repository_access ra ON ra.tenant_id=r.tenant_id AND ra.repository=r.repository AND ra.user_id=r.owner AND ra.account_generation=r.account_generation
@@ -319,9 +332,9 @@ export async function revokeRun(user: GitHubSession, tenant: string, run: string
     return { revoked: true };
   });
 }
-export async function acceptBatch(run: string, a: Auth, key: string | null, read: () => Promise<string>) {
+export async function acceptBatch(run: string, a: Auth, key: string | null, read: () => Promise<string>, transaction?: PoolClient) {
   if (!validKey(key)) reject(422, 'IDEMPOTENCY_KEY');
-  const result = await getDatabase().transaction(async (tx) => {
+  const accept = async (tx:PoolClient) => {
     const lease = await authorize(tx, run, a);
     const raw = await read();
     let b: Batch;
@@ -443,7 +456,8 @@ export async function acceptBatch(run: string, a: Auth, key: string | null, read
     );
     await queue('refresh_receipt', requestKey);
     return { ack };
-  });
+  };
+  const result = transaction ? await accept(transaction) : await getDatabase().transaction(accept);
   if (result.conflict) reject(409, result.conflict);
   return result.ack;
 }

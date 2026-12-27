@@ -305,10 +305,19 @@ export async function openDedicatedSource(options) {
   try {
     const initial = await fd.stat();
     if (!initial.isFile()) throw Error('DEDICATED_FILE_REQUIRED');
-    const cursor = initial.size,
-      started = Date.now(),
+    const prior = options.boundary;
+    const cursor = prior?.cursor ?? initial.size,
+      started = prior?.started ?? Date.now(),
       key = options.aliasKey === undefined ? randomBytes(32) : Buffer.from(options.aliasKey);
     if (key.length !== 32) throw Error('INVALID_LOCAL_BINDING');
+    if (!Number.isSafeInteger(cursor) || cursor < 0 || cursor > initial.size || !Number.isFinite(started) || started > Date.now() ||
+        (prior && (prior.dev !== initial.dev || prior.ino !== initial.ino || prior.birth !== initial.birthtimeMs))) throw Error('SOURCE_CHANGED_OR_OVERSIZE');
+    // A keyed boundary marker detects replacement or truncation between foreground commands.
+    const tail = Buffer.alloc(Math.min(64, cursor));
+    if (tail.length && (await fd.read(tail, 0, tail.length, cursor-tail.length)).bytesRead !== tail.length) throw Error('SOURCE_CHANGED_OR_OVERSIZE');
+    const witness = createHmac('sha256',key).update(tail).digest('hex');
+    if(prior && prior.witness !== witness) throw Error('SOURCE_CHANGED_OR_OVERSIZE');
+    const boundary = {cursor,started,dev:initial.dev,ino:initial.ino,birth:initial.birthtimeMs,witness};
     if (cursor) {
       const last = Buffer.alloc(1);
       await fd.read(last, 0, 1, cursor - 1);
@@ -326,6 +335,7 @@ export async function openDedicatedSource(options) {
       baseline: options.baseline ? { ...options.baseline } : null,
     };
     return {
+      boundary,
       async finish({ complete = false } = {}) {
         if (used) throw Error('SOURCE_CLOSED');
         used = true;

@@ -3,6 +3,6 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/decision.ts", "./meter": "./src/meter/index.ts" },
+  "exports": { ".": "./src/decision.ts", "./policy": "./src/policy.ts", "./shared": "./src/shared.ts", "./meter": "./src/meter/index.ts" },
   "dependencies": { "zod": "4.6.7" }
 }

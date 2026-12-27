@@ -274,12 +274,9 @@ it('accepts identity only from the signed account and preserves Unicode display 
   expect(await resolveAccountSession({...session,generation:randomUUID()})).toBeNull();
 });
 
-it('requires two independent evidence reviewers and withdraws the pointer while retaining bytes and scheduling rechecks', async () => {
-  await migrate(pool);
-  const { storeSnapshot, summarize, approveSnapshot, publishSnapshot, withdrawSnapshot, currentEvidence } =
-    await import('../packages/csv-evidence/worker/release.mjs');
+async function evidenceFixture() {
   const { cellManifest } = await import('../packages/csv-evidence/src/grader.mjs');
-  const { canonical, runtimes } = await import('../packages/csv-evidence/worker/stage.mjs');
+  const { runtimes } = await import('../packages/csv-evidence/worker/stage.mjs');
   const suite = (await import('../packages/csv-evidence/fixtures/suite.json')).default;
   const pins = (await import('../packages/csv-evidence/fixtures/candidate-inputs.json')).default;
   const manifest = cellManifest(suite, {
@@ -296,7 +293,7 @@ it('requires two independent evidence reviewers and withdraws the pointer while 
     adapter: pins.adapter,
     verifier: pins.verifier,
   });
-  const snapshot = {
+  return {
     schema: 'csv.snapshot.v1',
     observed_at: new Date().toISOString(),
     controller: '2'.repeat(64),
@@ -311,6 +308,14 @@ it('requires two independent evidence reviewers and withdraws the pointer while 
     })),
     cost: { jobs: [0, 1, 2, 3].map((repeat) => ({ repeat, status: 'completed' })) },
   };
+}
+
+it('requires two independent evidence reviewers and withdraws the pointer while retaining bytes and scheduling rechecks', async () => {
+  await migrate(pool);
+  const { storeSnapshot, summarize, approveSnapshot, publishSnapshot, withdrawSnapshot, currentEvidence } =
+    await import('../packages/csv-evidence/worker/release.mjs');
+  const { canonical } = await import('../packages/csv-evidence/worker/stage.mjs');
+  const snapshot = await evidenceFixture();
   const cell = summarize(snapshot).cell,
     tx = getDatabase();
   const digest = await tx.transaction((c) => storeSnapshot(c, snapshot));
@@ -846,4 +851,258 @@ it('scopes run enrollment, device, lease and contribution separately and commits
   ]);
   expect(await deletePersonalAccount(owner)).toBe('deleted');
   expect((await pool.query('SELECT count(*)::int n FROM usage_events')).rows[0].n).toBe(0);
+});
+
+it('exchanges one device challenge, replays a decision and queues only a verified exact PR item', async () => {
+  const { beginLink, confirmLink, exchangeLink, parseToken, revokeLink } = await import('./decision-links');
+  const { writeDecision, readDecision } = await import('./decisions');
+  const { publicCell, catalog, hash } = await import('../lib/decision-catalog');
+  const { storeSnapshot, publishSnapshot, withdrawSnapshot, summarize } =
+    await import('../packages/csv-evidence/worker/release.mjs');
+  const { baseline } = await import('../packages/decision-contracts/src/policy');
+  const { replay } = await import('../packages/resolver/src');
+  const [owner, other] = await accounts();
+  await createOrganization(owner, '77');
+  await pool.query("INSERT INTO installation_routes VALUES('42','77')");
+  await pool.query(
+    "INSERT INTO app_installations(tenant_id,installation,app,generation,state) VALUES('77','42','8',1,'active')",
+  );
+  await pool.query("INSERT INTO installed_repositories VALUES('77','90','42',1,'main')");
+  await pool.query(
+    "INSERT INTO repository_access VALUES('77',$1,$2,'90',1,'write',now()+interval '20 minutes')",
+    [owner.userId, owner.generation],
+  );
+  const challenge = await beginLink('example/fixture'),
+    confirm = { tenant: '77', repository: '90', code: challenge.user_code, access: 'write' as const };
+  const provider = async () => ({ name: 'example/fixture', owner: '77', read: async () => ({}) });
+  expect((await exchangeLink(challenge.id, challenge.device_code)).state).toBe('pending');
+  await expect(confirmLink(challenge.id, other, confirm, provider)).rejects.toThrow('INACCESSIBLE');
+  await confirmLink(challenge.id, owner, confirm, provider);
+  await expect(
+    readDecision(parseToken('Bearer 77.' + challenge.id + '.' + challenge.device_code), 'id'),
+  ).rejects.toThrow('UNAUTHENTICATED');
+  const exchanges = await Promise.allSettled([
+    exchangeLink(challenge.id, challenge.device_code),
+    exchangeLink(challenge.id, challenge.device_code),
+  ]);
+  expect(exchanges.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+  const completed = exchanges.find((r) => r.status === 'fulfilled')!.value;
+  const token = parseToken('Bearer ' + completed.token);
+  const { authorize } = await import('./decision-links');
+  for (const permission of ['create', 'bind'] as const) {
+    const limited = await beginLink('example/fixture');
+    await confirmLink(
+      limited.id,
+      owner,
+      { ...confirm, code: limited.user_code, access: permission },
+      provider,
+    );
+    const grant = await exchangeLink(limited.id, limited.device_code);
+    const narrowed = parseToken('Bearer ' + grant.token);
+    await expect(
+      getDatabase().transaction((tx) => authorize(tx, narrowed, permission === 'create' ? 'bind' : 'create')),
+    ).rejects.toThrow('CAPABILITY_REQUIRED');
+    expect((await getDatabase().transaction((tx) => authorize(tx, narrowed, permission))).repository).toBe(
+      '90',
+    );
+  }
+  const base = 'a'.repeat(40),
+    head = 'b'.repeat(40);
+  const proof = {
+    base,
+    inventory: { manager: 'npm-lock-v3' as const, items: [], issues: [] },
+    changes: null,
+  };
+  const choose = {
+    task: 'csv.parse@1' as const,
+    profile: 'node22.13.0-linux-x64-esm' as const,
+    require: ['keep_ids'] as ['keep_ids'],
+    importer: '.',
+  };
+  const unavailable = await writeDecision(token, 'key1', { choose }, async () => proof);
+  expect(unavailable.receipt.action).toBe('review');
+  // A replay after the decision expires still returns the originally issued envelope.
+  const originalTime = Date.now;
+  try {
+    vi.spyOn(Date, 'now').mockReturnValue(originalTime() + 16 * 60000);
+    expect(
+      await writeDecision(token, 'key1', { choose }, async () => {
+        throw Error('Unexpected provider fetch.');
+      }),
+    ).toEqual(unavailable);
+  } finally {
+    vi.restoreAllMocks();
+  }
+  const snapshot = await evidenceFixture(),
+    db = getDatabase();
+  const release = await db.transaction((tx) => storeSnapshot(tx, snapshot)),
+    cell = hash(summarize(snapshot).cell);
+  expect((await db.transaction(catalog)).every((x) => !x.cells.length)).toBe(true);
+  for (const reviewer of ['fixture-one', 'fixture-two']) {
+    await pool.query('INSERT INTO evidence_reviewers VALUES($1)', [reviewer]);
+    await pool.query('INSERT INTO evidence_approvals(digest,principal) VALUES($1,$2)', [release, reviewer]);
+  }
+  await db.transaction((tx) => publishSnapshot(tx, release));
+  const summary = await db.transaction((tx) => publicCell(tx, release, cell, false));
+  expect(JSON.stringify(summary)).not.toContain('observations');
+  await pool.query(
+    "INSERT INTO policy_versions(tenant_id,scope,rev,rules,digest,parent_digest,actor) VALUES('77','organization',1,$1,$2,$2,$3)",
+    [baseline, 'd'.repeat(64), owner.userId],
+  );
+  await pool.query("INSERT INTO policy_heads VALUES('77','organization',1)");
+  const result = await writeDecision(token, 'key2', { choose }, async () => proof),
+    receipt = result.receipt,
+    ref = receipt.decision_id;
+  expect(receipt.action).toBe('select');
+  expect(await readDecision(token, ref)).toEqual(result);
+  expect(
+    await writeDecision(token, 'key2', { choose }, async () => {
+      throw Error('Replayed requests must not fetch a new proof.');
+    }),
+  ).toEqual(result);
+  await expect(
+    writeDecision(token, 'key2', { choose: { ...choose, importer: 'other' } }, async () => proof),
+  ).rejects.toThrow('IDEMPOTENCY_CONFLICT');
+  const stored = (await pool.query('SELECT input,result FROM decision_records WHERE decision=$1', [ref]))
+    .rows[0];
+  expect(replay(stored.input, stored.result)).toBe(true);
+  expect((await pool.query('SELECT 1 FROM meter_choices WHERE decision=$1', [ref])).rowCount).toBe(1);
+  const artifact = receipt.candidates.find(
+    (c: { artifact_id: string }) => c.artifact_id === receipt.selected_id,
+  ).artifact;
+  const change = {
+    schema: 'dependency.change.v1' as const,
+    manager: 'npm-lock-v3' as const,
+    kind: 'add' as const,
+    before: null,
+    name: artifact.name,
+    importer: '.',
+    after: { artifact, scope: 'dependencies' as const, specifier: artifact.version },
+  };
+  const bind = { repository_id: '90', pull_request: 42, head_oid: head, importer: '.' };
+  await expect(writeDecision(token, 'bind1', { ref, bind }, async () => proof)).rejects.toThrow(
+    'ITEM_MISMATCH',
+  );
+  const bound = await writeDecision(token, 'bind1', { ref, bind }, async () => ({
+    ...proof,
+    changes: { status: 'complete' as const, issues: [], changes: [change] },
+  }));
+  expect(bound.check_state).toBe('queued');
+  const { browserDecision } = await import('./decisions');
+  await expect(browserDecision(other, ref)).rejects.toThrow('INACCESSIBLE');
+  const browser = await browserDecision(owner, ref);
+  expect(
+    (
+      await writeDecision(browser.binding, 'browser-bind', { ref, bind }, async () => ({
+        ...proof,
+        changes: { status: 'complete', issues: [], changes: [change] },
+      }))
+    ).binding_id,
+  ).toBe(bound.binding_id);
+  const { startTransfer, sendTransfer, consentScreen, transferStatus } = await import('./run-transfers');
+  const { canonicalJson } = await import('../packages/decision-contracts/src/decision');
+  const transferId = randomUUID(),
+    secret = 'a'.repeat(43);
+  vi.stubEnv('TOKPOP_METER_SECRET', 'fixture-key-for-independent-run-preview');
+  await pool.query("INSERT INTO meter_source_catalog VALUES('claude',1,'fixture',true)");
+  const now = new Date().toISOString(),
+    times = [randomUUID(), randomUUID()];
+  const events = times.map((span, i) => [
+    {
+      seq: 1,
+      event: 'alias' + i,
+      rev: 1,
+      supersedes: null,
+      kind: 'usage.final',
+      attempt: i + 1,
+      segment: 1,
+      span,
+      source: 'claude',
+      adapter: 1,
+      model: 'fixture',
+      basis: 'api',
+      rate_key: null,
+      duration_ms: null,
+      time_bucket_utc: now,
+      units: { uncached: 10, read: 0, write_5m: 0, write_1h: 0, output: 2, reasoning_subset: null },
+      coverage: 'complete',
+      gap_codes: [],
+    },
+  ]);
+  const plan = {
+    schema: 'run.transfer.v1',
+    timing: 'local_only',
+    spans: times.map((span, i) => ({
+      span,
+      attempt: i + 1,
+      segment: 1,
+      reason: i ? 'assertion_failed' : 'start',
+      decision: ref,
+      artifact: receipt.selected_id,
+      source: 'claude',
+      adapter: 1,
+      model: 'fixture',
+      basis: 'api',
+      started_at: now,
+      count: 1,
+      digest: hash(canonicalJson(events[i])),
+      gaps: [],
+    })),
+  };
+  await startTransfer(token, transferId, secret, plan);
+  let read = false;
+  await expect(
+    sendTransfer(token, transferId, secret, async () => {
+      read = true;
+      return events;
+    }),
+  ).rejects.toThrow('NO_CONSENT');
+  expect(read).toBe(false);
+  await expect(consentScreen('77', transferId, other, true)).rejects.toThrow('INACCESSIBLE');
+  await consentScreen('77', transferId, owner, true);
+  await expect(sendTransfer(token, transferId, secret, async () => [[], []])).rejects.toThrow(
+    'PREVIEW_CHANGED',
+  );
+  const sent = await sendTransfer(token, transferId, secret, async () => events);
+  expect(sent.state).toBe('sent');
+  expect((await pool.query('SELECT * FROM usage_events WHERE run_id=$1', [sent.run])).rowCount).toBe(2);
+  expect(
+    await sendTransfer(token, transferId, secret, async () => {
+      throw Error('Duplicate upload');
+    }),
+  ).toEqual(sent);
+  await transferStatus(token, transferId, secret, true);
+  expect(
+    (await pool.query('SELECT revoked_at FROM meter_grants WHERE run_id=$1', [sent.run])).rows[0].revoked_at,
+  ).toBeTruthy();
+  await db.transaction((tx) => withdrawSnapshot(tx, release));
+  expect(await db.transaction((tx) => publicCell(tx, release, cell, false))).toEqual(summary);
+  expect((await db.transaction((tx) => publicCell(tx, release, cell, true))).state).toBe('withdrawn');
+  await expect(writeDecision(token, 'bind2', { ref, bind }, async () => proof)).rejects.toThrow(
+    'STALE_DECISION',
+  );
+  await revokeLink('77', challenge.id, token);
+  await expect(readDecision(token, ref)).rejects.toThrow('UNAUTHENTICATED');
+});
+
+it('enforces the anonymous, link and tenant request budgets independently', async () => {
+  await migrate(pool);
+  const { budget } = await import('./decision-links');
+  const db = getDatabase();
+  for (const [key, limit] of [
+    ['network:fixture', 60],
+    ['client:fixture', 120],
+    ['tenant:fixture', 1200],
+  ] as const) {
+    await db.transaction(async (tx) => {
+      await budget(tx, key, limit);
+      const { hash } = await import('../lib/decision-catalog');
+      await tx.query('UPDATE decision_rate_windows SET used=$2 WHERE key=$1', [hash(key), limit]);
+    });
+    await expect(db.transaction((tx) => budget(tx, key, limit))).rejects.toMatchObject({
+      status: 429,
+      code: 'REQUEST_LIMIT',
+    });
+    await db.transaction((tx) => budget(tx, key + '-other', limit));
+  }
 });

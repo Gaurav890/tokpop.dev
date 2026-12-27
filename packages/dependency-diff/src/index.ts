@@ -57,3 +57,28 @@ export function diffDependencies(
     };
   }
 }
+
+export const dependencyFile = (path: string) =>
+  /(?:^|\/)(?:package\.json|package-lock\.json|npm-shrinkwrap\.json|pnpm-(?:lock|workspace)\.yaml|yarn\.lock|bun\.lockb?|\.npmrc|\.?pnpmfile\.cjs)$/.test(
+    path,
+  ) ||
+  path.startsWith('.tokpop/') ||
+  /^\.tokpop\.(?:ya?ml|json)$/.test(path) ||
+  path.endsWith('.patch');
+
+export function inspectDependencies(tree: Tree, importer: string) {
+  try {
+    const result = snapshot(tree, ['https://registry.npmjs.org/']);
+    if (!result.importers.includes(importer)) fail('UNKNOWN_IMPORTER');
+    const items = [...result.items]
+      .filter(([key]) => key.split('\0')[0] === importer)
+      .map(([, value]) => value);
+    return { manager: result.manager, items, issues: [...result.issues].sort() };
+  } catch (error) {
+    return {
+      manager: null,
+      items: [],
+      issues: [error instanceof InputError ? error.message : 'INVALID_INPUT'],
+    };
+  }
+}

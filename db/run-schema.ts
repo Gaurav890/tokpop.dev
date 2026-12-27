@@ -274,3 +274,17 @@ export const meterTransfers = pgTable('meter_transfers',{
   approved:time('approved_at'),expires:time('expires_at').notNull(),runId:uuid('run_id'),revoked:time('revoked_at'),earliest:time('earliest').notNull(),
 },t=>[primaryKey({columns:[t.tenant,t.id]}),foreignKey({columns:[t.tenant,t.actor,t.account],foreignColumns:[memberships.tenant,memberships.user,memberships.generation]}).onDelete('cascade'),
   foreignKey({columns:[t.tenant,t.runId],foreignColumns:[effortRuns.tenant,effortRuns.run]}).onDelete('cascade'),tenantPolicy()]);
+
+export const meterRates = pgTable(
+  'meter_rate_catalogs',
+  {
+    tenant: tenant(),
+    revision: text('revision').notNull(),
+    digest: text('digest').notNull(),
+    catalog: jsonb('catalog').notNull(),
+    actor: text('approved_by').notNull(),
+    approved: time('approved_at').defaultNow().notNull(),
+    retired: time('retired_at'),
+  },
+  (t) => [primaryKey({ columns: [t.tenant, t.revision] }), tenantPolicy()],
+);

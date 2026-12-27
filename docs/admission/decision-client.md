@@ -58,11 +58,13 @@ Send displays the payload locally, requires an interactive confirmation, then di
 
 ## Service gates
 
-Decision endpoints require `TOKPOP_DECISIONS=1`. Run transfer and contribution endpoints require the separate `TOKPOP_RUN_SHARE=1` gate. Both default to disabled. Synthetic integration tests use disposable databases, fixture identities, reviewed fixture releases and normalized fixture events. The hosted rollout also needs independent evidence review and an authorized test installation. The PR check worker is tracked under D16.
+Decision endpoints require `TOKPOP_DECISIONS=1`. Run transfer and contribution endpoints require the separate `TOKPOP_RUN_SHARE=1` gate. Both default to disabled. Synthetic integration tests use disposable databases, fixture identities, reviewed fixture releases and normalized fixture events. The hosted rollout also needs independent evidence review and an authorized test installation. [Repository preview worker and review](repository-preview.md)
 
 ## Verified distribution
 
-The verified 0.1.0 tarball has SHA-256 `a3e712b10d13c284e76fa19e452a39fe3d9a51f2fbc40834c7f07844c85df209`. Its bundled executable has SHA-256 `b1f0e8ef85ebe89bd543fdd1f1bb525f8f2187db4908c6642bcb1f513329a708`.
+The fifth delivery's local 0.1.1 tarball has SHA-256 `b2f289f827fcc58c5bacd723485938f7fc08cba351284afc1549ebbf5b21c2c9`. Its bundled executable has SHA-256 `d22e55288a0acfef01e8d2dc0c0660157f149f6d8c946f3e86743640c0fb5b70`. [Local valuation and private rate catalogs](../metering/dedicated-intake.md#local-valuation)
+
+The fourth delivery's 0.1.0 tarball has SHA-256 `a3e712b10d13c284e76fa19e452a39fe3d9a51f2fbc40834c7f07844c85df209`. Its bundled executable has SHA-256 `b1f0e8ef85ebe89bd543fdd1f1bb525f8f2187db4908c6642bcb1f513329a708`.
 
 | Native client | Platforms exercised | Observed result |
 | --- | --- | --- |

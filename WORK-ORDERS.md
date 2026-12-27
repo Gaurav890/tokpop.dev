@@ -61,9 +61,9 @@ Third delivery committed as `79a0a47` and pushed to `staging`. [All four CI jobs
 | Build and static checks | Frozen install, TypeScript, Drizzle snapshot check and Next.js release build passed. Lint reported one existing navigation warning. The npm public advisory query returned zero matches across the 130 public production dependency names checked. |
 | Packaged client | The tarball installed offline outside the monorepo with zero runtime dependencies. The installed binary inspected a separate project and captured, previewed and purged both synthetic session formats. |
 | Native clients | Claude Code 2.1.358 and Codex CLI 0.180.0-alpha.5.1 passed denial, correction and removal on macOS 26.5 arm64 and in a network-isolated Linux x86-64 container. Both used local scripted providers. The native hook review menu handled trust. |
-| Hosted staging | Vercel marked commit `79a0a47` ready on the staging alias, and Railway staging database readiness returned OK. Production remains at `f40ebf7` on GitHub. [Protected staging site](https://tokpop-staging.vercel.app) |
+| Hosted staging | Vercel marked fourth-delivery commit `f145c19` ready on the staging alias. Railway staging reached `0011_scoped_link_capabilities`. GitHub main remained at `f40ebf7`. [Protected staging site](https://tokpop-staging.vercel.app) |
 
-Fourth-delivery source and migrations are local. [Commands, scope and release gates](docs/admission/decision-client.md).
+Fourth delivery committed as `f145c19` and pushed to `staging`. All four [CI jobs](https://github.com/Gaurav890/tokpop.dev/actions/runs/52087665281) passed. Vercel serves that revision. Railway applied `0011_scoped_link_capabilities`. All eleven guarded routes passed and the signed-in staging frontend returned database readiness. [Commands, scope and release gates](docs/admission/decision-client.md).
 
 ## Third-delivery verification
 
@@ -118,14 +118,30 @@ Release checks ran on a clean source copy with Node 22.13.0 and pnpm 9.15.9. The
 
 The handoff stays outside the repository. New decision and metering code has no production entry point, reader or publisher in this delivery. Production deployment, billing activation and live user telemetry require explicit authorization.
 
+## Fifth delivery
+
+- [x] D16 implementation — Verified pinned objects, inaccessible forks, incomplete trees, superseded heads, sanitized neutral checks and recovery after a lost provider acknowledgement. Hosted GitHub App verification is open.
+- [x] D17 implementation — Public filters reproduce the frozen example, a missing or withdrawn cell abstains, and the setup guide follows the selected native client and scope. The existing card remains at /card.
+- [x] D18 implementation — Owner-only installation resume, current-base inventory classification, 14-day previews and effective rule verification. Pagination, missing source, queue-only, unknown bypass visibility, stale observations and cross-tenant access passed fixture checks.
+- [x] D19 implementation — Repository policy editing, 30-day draft simulation, private review and audit endpoints, and one-item exceptions. Database tests reject self-review, changed evidence, stale/shared heads and duplicate dispositions. A mandatory failure invalidates the exception.
+- [x] M06 implementation — Immutable, effective-dated catalogs and decimal valuation for sealed dedicated runs. All three reader variants reproduced the $0.42 first attempt and $0.24 repair, including duplicate and correction handling. The actual charge stays unknown until reconciliation. [Local valuation](docs/metering/dedicated-intake.md#local-valuation)
+
+### Fifth-delivery verification
+
+| Check | Result |
+| --- | --- |
+| Application and packages | 385 tests passed across 71 files. A separate run passed all 17 route tests, including the readiness discovery sentinel. |
+| Database | All 31 integration tests passed on each of PostgreSQL 15 and 18. Fresh and historic layouts reached `0019_preview_tenant_policies`. Tests exercised queue recovery, binding expiry, append-only verifier history, tenant isolation for the application table owner, simulation before publication, concurrent reviews and private rates. |
+| Static checks and build | The frozen install, TypeScript check, Drizzle snapshot check and Next.js release build passed. Lint reported one existing navigation warning in the privacy settings form. |
+| Browser | At 390px and 1280px, the resolver, passing and failing evidence, setup and original card rendered without horizontal scrolling. A synthetic owner opened an authorized repository, created, simulated and published a fixture policy, read its audit, and was denied another tenant's workspace. |
+| Distribution | The standalone CLI 0.1.1 tarball installed and ran offline outside the workspace. The installed binary captured two synthetic attempts and reproduced the pinned $0.66 estimate offline. An interrupted attempt retained partial coverage. [Distribution checksums](docs/admission/decision-client.md#verified-distribution) |
+
+The fifth delivery was validated locally with synthetic identities and provider fixtures. The hosted fourth delivery keeps the preview, billing and upload gates closed. Verification with a real non-production GitHub App installation and independent approval of the evidence corpus remain open. [Preview operations](docs/admission/repository-preview.md) · [Staging verification](docs/staging.md#verified-staging-release)
+
 ## Remaining work
 
 | Order | Deliverable | Prerequisites |
 | --- | --- | --- |
-| D16 | Pinned-tree preview | D06, D07, D11, D15 |
-| D17 | Resolver, evidence and setup screens | D04, D12, D14 |
-| D18 | Repository onboarding and rule verification | D04, D15, D16 |
-| D19 | Policy editor, review queue and exceptions | D10, D16 |
 | D20 | Admission publisher, strict base and queues | D16, D19 |
 | D21 | Protected-branch reconciliation | D16 |
 | D22 | Coverage reporting and drilldown | D12, D21 |
@@ -135,7 +151,6 @@ The handoff stays outside the repository. New decision and metering code has no 
 | D26 | Consented preview cohort | D17, D18, D22, D24 |
 | D27 | Owner-authorized paid canaries | D20, D23, D25, D26, M12 |
 | D28 | GA evidence review | D27 |
-| M06 | Rate catalog and decimal valuation | M04 |
 | M07 | Trusted assertion and delivery linkage | M04, D21 |
 | M08 | Provider and CI charge reconciliation | M06 |
 | M09 | Run and cost views | M05, M06, M07, M08, D22 |

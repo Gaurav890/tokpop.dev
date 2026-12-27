@@ -1,3 +1,4 @@
+import manifest from '../package.json' with { type: 'json' };
 import { z } from 'zod';
 import { importer, id } from '@tokpop/decision-contracts/shared';
 import { decisionReceipt } from '@tokpop/decision-contracts';
@@ -56,7 +57,7 @@ export function protocol(ctx) {
           ? m.params.protocolVersion
           : supported[0],
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'tokpop', version: '0.1.0' },
+        serverInfo: { name: 'tokpop', version: manifest.version },
       });
     }
     if (m.method === 'ping') return result(id, {});

@@ -293,22 +293,25 @@ export function replay(input: Input, stored: Resolution) {
 }
 type Change = z.infer<typeof dependencyChange>;
 type Facts = Pick<PolicyInput['items'][number], 'license' | 'security' | 'integrity' | 'mandatory'>;
-export function admit(args: {
-  policy: Rules;
-  scope: Input['scope'];
-  head_oid: string;
-  diff: { status: 'complete' | 'incomplete' | 'review'; changes: Change[]; issues: string[] };
-  authority: 'pass' | 'unknown' | 'fail';
-  installation: 'pass' | 'unknown' | 'fail';
-  facts: Record<string, Facts>;
-  bindings: {
-    receipt: DecisionReceipt;
+export function admit(
+  args: {
+    policy: Rules;
+    scope: Input['scope'];
     head_oid: string;
-    current_releases: string[];
-    required_releases?: string[];
-  }[];
-  now: number;
-}) {
+    diff: { status: 'complete' | 'incomplete' | 'review'; changes: Change[]; issues: string[] };
+    authority: 'pass' | 'unknown' | 'fail';
+    installation: 'pass' | 'unknown' | 'fail';
+    facts: Record<string, Facts>;
+    bindings: {
+      receipt: DecisionReceipt;
+      head_oid: string;
+      current_releases: string[];
+      required_releases?: string[];
+    }[];
+    now: number;
+  },
+  observe?: (input: PolicyInput) => void,
+) {
   gitOid.parse(args.head_oid);
   const ids = new Set<string>();
   const items = args.diff.changes.map((raw) => {
@@ -360,17 +363,15 @@ export function admit(args: {
           : null,
     };
   });
-  const verdict = evaluatePolicy(
-    args.policy,
-    {
-      scope: args.scope,
-      authority: args.authority,
-      installation: args.installation,
-      complete: args.diff.status === 'complete' && !args.diff.issues.length,
-      items,
-    },
-    args.now,
-  );
+  const evaluation: PolicyInput = {
+    scope: args.scope,
+    authority: args.authority,
+    installation: args.installation,
+    complete: args.diff.status === 'complete' && !args.diff.issues.length,
+    items,
+  };
+  observe?.(evaluation);
+  const verdict = evaluatePolicy(args.policy, evaluation, args.now);
   const removal = args.diff.changes.some((c) => c.kind === 'remove') && verdict.result === 'allow';
   const matched = [...ids].sort();
   const receipt = admissionReceipt.parse({

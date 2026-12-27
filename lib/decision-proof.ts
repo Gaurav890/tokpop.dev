@@ -7,10 +7,16 @@ import {
   type Tree,
 } from '../packages/dependency-diff/src';
 import { decisionRepository, providerId } from './staging-github';
+import { safePath } from '../packages/dependency-diff/src/common';
 import { reject } from './staged-api';
-type Repository = Awaited<ReturnType<typeof decisionRepository>>;
+export type ObjectReader = Pick<Awaited<ReturnType<typeof decisionRepository>>, 'read'>;
 type BlobEntry = { path: string; mode: string; type: string; size?: number; sha: string };
-async function tree(repo: Repository, oid: string, paths: readonly string[], repository: string) {
+export async function pinnedTree(
+  repo: ObjectReader,
+  oid: string,
+  paths: readonly string[],
+  repository: string,
+) {
   const commit = await repo.read('/git/commits/' + gitOid.parse(oid));
   if (commit.sha !== oid) reject(409, 'BASE_CHANGED');
   const treeId = gitOid.parse(commit.tree.sha);
@@ -23,16 +29,27 @@ async function tree(repo: Repository, oid: string, paths: readonly string[], rep
   )
     reject(422, 'INCOMPLETE_TREE');
   // A submodule or symlink may hide a workspace, manifest, patch or configuration.
-  if (data.tree.some((f: BlobEntry) => f.mode === '160000' || f.mode === '120000'))
+  const seen = new Set<string>();
+  if (
+    data.tree.some((f: BlobEntry) => {
+      if (!f || typeof f.path !== 'string' || !safePath(f.path) || f.path === '.' || seen.has(f.path))
+        return true;
+      seen.add(f.path);
+      return !(
+        (f.type === 'tree' && f.mode === '040000') ||
+        (f.type === 'blob' && ['100644', '100755'].includes(f.mode))
+      );
+    })
+  )
     reject(422, 'INCOMPLETE_TREE');
   const files: BlobEntry[] = data.tree.filter((f: BlobEntry) => f.type === 'blob' && dependencyFile(f.path));
   if (
     files.length > 96 ||
-    files.some((f) => !Number.isSafeInteger(f.size) || f.size! > 4 * 1024 * 1024) ||
+    files.some((f) => !Number.isSafeInteger(f.size) || f.size! < 0 || f.size! > 4 * 1024 * 1024) ||
     files.reduce((n, f) => n + (f.size ?? 0), 0) > 16 * 1024 * 1024
   )
     reject(422, 'TREE_LIMIT');
-  const result: Record<string, string> = {};
+  const result: Record<string, string> = Object.create(null);
   for (let n = 0; n < files.length; n += 8)
     await Promise.all(
       files.slice(n, n + 8).map(async (f) => {
@@ -45,7 +62,11 @@ async function tree(repo: Repository, oid: string, paths: readonly string[], rep
         )
           reject(422, 'INCOMPLETE_TREE');
         const bytes = Buffer.from(blob.content, 'base64');
-        if (bytes.length !== f.size) reject(422, 'INCOMPLETE_TREE');
+        const objectId = createHash(f.sha.length === 64 ? 'sha256' : 'sha1')
+          .update('blob ' + bytes.length + '\0')
+          .update(bytes)
+          .digest('hex');
+        if (bytes.length !== f.size || objectId !== f.sha) reject(422, 'INCOMPLETE_TREE');
         result[f.path] = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
       }),
     );
@@ -83,7 +104,7 @@ export async function repositoryProof(
   const base = gitOid.parse((await repo.read(endpoint)).commit.sha);
   const paths = a.modulePaths ?? [];
   if (!binding) {
-    const snapshot = await tree(repo, base, paths, a.repository);
+    const snapshot = await pinnedTree(repo, base, paths, a.repository);
     return {
       base,
       inventory: inspectDependencies(snapshot.tree, importer),
@@ -113,8 +134,8 @@ export async function repositoryProof(
   }
   await verify();
   const [before, after] = await Promise.all([
-    tree(repo, base, paths, a.repository),
-    tree(repo, binding.head_oid, paths, a.repository),
+    pinnedTree(repo, base, paths, a.repository),
+    pinnedTree(repo, binding.head_oid, paths, a.repository),
   ]);
   await verify();
   return {

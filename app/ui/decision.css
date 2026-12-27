@@ -1,0 +1,170 @@
+.dec-site {
+  min-height: 100vh;
+  background: #f6f6ef;
+  color: #192a24;
+  font:
+    1rem/1.55 system-ui,
+    sans-serif;
+}
+.dec-site > header {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  flex-wrap: wrap;
+  padding: 1rem max(5vw, 1rem);
+  border-bottom: 1px solid #c9d1c8;
+  background: #fff;
+}
+.dec-site > header nav {
+  display: flex;
+  gap: 1.3rem;
+  flex-wrap: wrap;
+}
+.dec-sign {
+  margin-left: auto;
+}
+.dec-site a {
+  color: #155b46;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+}
+.dec-site a.brand-mark {
+  text-decoration: none;
+  color: inherit;
+}
+.dec-site > main {
+  max-width: 72rem;
+  padding: clamp(2rem, 5vw, 4.6rem) max(4vw, 1.1rem);
+  margin: auto;
+}
+.dec-site h1,
+.dec-site h2,
+.dec-site h3 {
+  color: #182a23;
+  font-weight: 680;
+  letter-spacing: -0.035em;
+  line-height: 1.12;
+  margin: 0 0 0.65em;
+}
+.dec-site h1 {
+  font-size: clamp(2.3rem, 6vw, 4.8rem);
+  max-width: 18ch;
+}
+.dec-site h2 {
+  font-size: clamp(1.45rem, 3vw, 2.2rem);
+}
+.dec-site p {
+  max-width: 70ch;
+  margin: 0.6rem 0 1rem;
+}
+.dec-site section {
+  margin: 2rem 0;
+}
+.dec-form,
+.dec-card {
+  border: 1px solid #c7cfc6;
+  border-radius: 14px;
+  background: white;
+  padding: clamp(1rem, 2.8vw, 2rem);
+  margin: 1rem 0;
+}
+.dec-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: end;
+}
+.dec-site label {
+  display: grid;
+  gap: 0.35rem;
+  font-weight: 600;
+}
+.dec-site :is(select, input, textarea) {
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #839789;
+  border-radius: 6px;
+  background: white;
+  color: #142c20;
+}
+.dec-site button,
+.dec-site a.dec-button {
+  cursor: pointer;
+  display: inline-block;
+  background: #164d38;
+  color: white;
+  border: 1px solid #164d38;
+  border-radius: 6px;
+  padding: 0.62rem 0.95rem;
+  font: inherit;
+  text-decoration: none;
+}
+.dec-site button:disabled {
+  opacity: 0.5;
+}
+.dec-site :focus-visible {
+  outline: 3px solid #a34513;
+  outline-offset: 3px;
+}
+.dec-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 1rem;
+}
+.dec-grid > .dec-card {
+  margin: 0;
+}
+.dec-site pre,
+.dec-site code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.dec-site pre {
+  border-left: 3px solid #87aa94;
+  background: #eef3ed;
+  padding: 0.8rem;
+}
+.dec-site small {
+  color: #40534a;
+}
+.dec-site dt {
+  font-weight: 650;
+}
+.dec-site dd {
+  margin: 0 0 0.55rem;
+}
+.dec-site ul,
+.dec-site ol {
+  padding-left: 1.3em;
+  list-style: revert;
+}
+.dec-site .dec-actions {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  flex-wrap: wrap;
+}
+.dec-site details {
+  margin: 0.8rem 0;
+}
+.dec-site summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+@media (max-width: 40rem) {
+  .dec-site > header {
+    gap: 0.7rem;
+  }
+  .dec-site > header nav {
+    order: 3;
+    width: 100%;
+    gap: 1rem;
+  }
+  .dec-form {
+    display: grid;
+  }
+  .dec-site .brand-mark {
+    font-size: 1.25rem;
+  }
+}

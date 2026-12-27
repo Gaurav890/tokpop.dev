@@ -16,20 +16,30 @@ const binding = z.strictObject({
   profile: id,
   constraints_digest: digest,
 });
-const approval = z.strictObject({
-  repository: id,
-  target,
-  importer,
-  artifact: z.union([registryArtifact, z.strictObject({ source:z.literal('internal'),name:registryArtifact.shape.name,reference_digest:digest })]),
-  module_path: importer.refine(p=>p!=='.').optional(),
-  expires_at: timestamp,
-}).refine(p=>(p.artifact.source==='internal') === (p.module_path!==undefined));
+const approval = z
+  .strictObject({
+    repository: id,
+    target,
+    importer,
+    artifact: z.union([
+      registryArtifact,
+      z.strictObject({
+        source: z.literal('internal'),
+        name: registryArtifact.shape.name,
+        reference_digest: digest,
+      }),
+    ]),
+    module_path: importer.refine((p) => p !== '.').optional(),
+    expires_at: timestamp,
+  })
+  .refine((p) => (p.artifact.source === 'internal') === (p.module_path !== undefined));
 export const rules = z.strictObject({
   registries: unique(registryArtifact.shape.registry).nullable(),
   deny_names: unique(registryArtifact.shape.name),
   deny_licenses: unique(id),
   bindings: unique(binding),
   approvals: unique(approval).nullable(),
+  allow_exceptions: unique(z.literal('UNMAPPED_TASK')).nullable().optional(),
   max_age_days: z.int().min(1).max(14),
   minimum_lower_bound: z.number().min(0.9).max(1),
 });
@@ -77,6 +87,9 @@ export function intersect(parent: Rules, child: Rules, strict = false): Rules {
   return {
     registries: narrow(parent.registries, child.registries, strict),
     approvals: narrow(parent.approvals, child.approvals, strict, coversApproval),
+    ...(parent.allow_exceptions !== undefined || child.allow_exceptions !== undefined
+      ? { allow_exceptions: narrow(parent.allow_exceptions ?? null, child.allow_exceptions ?? null, strict) }
+      : {}),
     deny_names: union(parent.deny_names, child.deny_names),
     deny_licenses: union(parent.deny_licenses, child.deny_licenses),
     bindings,
@@ -204,6 +217,7 @@ export const policyCommand = z.discriminatedUnion('op', [
 export function weakens(previous: Rules, next: Rules) {
   const contains = <T>(list: T[], v: T) => list.some((x) => canonicalJson(x) === canonicalJson(v));
   return (
+    (next.allow_exceptions ?? []).some((v) => !previous.allow_exceptions?.includes(v)) ||
     previous.max_age_days < next.max_age_days ||
     previous.minimum_lower_bound > next.minimum_lower_bound ||
     previous.deny_names.some((v) => !next.deny_names.includes(v)) ||

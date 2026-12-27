@@ -193,7 +193,7 @@ export async function changePolicy(
         else if (passing(after)) counts.newly_passing++;
         else counts.newly_blocked++;
       }
-      return {
+      const result = {
         simulation: true,
         counts,
         days: 30,
@@ -205,6 +205,14 @@ export async function changePolicy(
               ? 'partial'
               : 'complete',
       };
+      if (draft)
+        await tx.query(
+          `INSERT INTO policy_draft_simulations(tenant_id,draft,actor,account_generation,base_digest,result)
+        VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(tenant_id,draft,actor,account_generation) DO UPDATE
+        SET base_digest=excluded.base_digest,result=excluded.result,observed_at=now()`,
+          [tenant, draft.id, user.userId, user.generation, head.digest, result],
+        );
+      return result;
     }
     if (!ifMatch) reject(428, 'PRECONDITION_REQUIRED');
     if (
@@ -216,6 +224,12 @@ export async function changePolicy(
     const next = proposed(head.parent, rules.parse(draft.rules));
     if (weakens(head.effective, next) && draft.actor === user.userId)
       reject(403, 'INDEPENDENT_PUBLISHER_REQUIRED');
+    const simulated = await tx.query(
+      `SELECT 1 FROM policy_draft_simulations WHERE tenant_id=$1 AND draft=$2 AND actor=$3
+      AND account_generation=$4 AND base_digest=$5 AND observed_at>now()-interval '15 minutes'`,
+      [tenant, draft.id, user.userId, user.generation, head.digest],
+    );
+    if (!simulated.rowCount) reject(428, 'SIMULATION_REQUIRED');
     const rev = head.rev + 1;
     await tx.query(
       'INSERT INTO policy_versions(tenant_id,scope,rev,rules,digest,parent_digest,actor) VALUES($1,$2,$3,$4,$5,$6,$7)',

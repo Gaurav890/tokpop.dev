@@ -160,3 +160,74 @@ it('refuses unattended capture and marks a replaced file as a gap', async () => 
   await runCommand(ctx, 'stop', run, {});
   expect((await runCommand(ctx, 'show', run, {})).spans[0].metadata.gaps).toEqual(['MISSING_RANGE']);
 });
+it.each([
+  ['repair', '0.00008'],
+  ['interrupted', null],
+])(
+  'values a local %s retry against a pinned reference catalog without contacting a service',
+  async (reason, amount) => {
+    const { catalogDigest } = await import('@tokpop/usage-core/rates');
+    const flags = {
+      local: true,
+      decision: choice,
+      source: 'claude',
+      file,
+      session,
+      model,
+      basis: 'subscription',
+    };
+    const { run } = await runCommand(ctx, 'start', null, flags);
+    const record = () =>
+      fs.appendFile(
+        file,
+        records('claude')
+          .map((v) => JSON.stringify(v) + '\n')
+          .join(''),
+      );
+    await record();
+    await runCommand(ctx, 'retry', run, { ...flags, reason });
+    await record();
+    await runCommand(ctx, 'stop', run, {});
+    const catalog = {
+      schema: 'rates.v1',
+      revision: 'fixture',
+      tenant: null,
+      basis: 'standardized',
+      source_reference: 'test-card',
+      currency: 'USD',
+      cards: [
+        {
+          id: 'rate-a',
+          source: 'claude',
+          adapter: 1,
+          model,
+          from: '2020-01-01T00:00:00Z',
+          until: '2090-01-01T00:00:00Z',
+          dimensions: { tier: null, region: null, channel: null, context_band: null },
+          per_million: { uncached: '2', read: '0.5', write_5m: null, write_1h: null, output: '10' },
+        },
+      ],
+    };
+    const pathToCard = path.join(ctx.dir, 'reference.json');
+    await fs.writeFile(pathToCard, JSON.stringify(catalog));
+    const result = await runCommand(ctx, 'value', run, {
+      catalog: pathToCard,
+      digest: catalogDigest(catalog),
+    });
+    expect(result).toMatchObject({
+      basis: 'standardized',
+      actual: null,
+      amount,
+      known_amount: amount ?? '0.00004',
+      coverage: amount ? 'complete' : 'partial',
+    });
+    expect(result.lines.find((line) => line.attempt === 2).amount).toBe('0.00004');
+    expect(result.lines.find((line) => line.attempt === 1).gaps.includes('OPEN_SPAN')).toBe(
+      reason === 'interrupted',
+    );
+    await expect(
+      runCommand(ctx, 'value', run, { catalog: pathToCard, digest: '0'.repeat(64) }),
+    ).rejects.toThrow('RATE_CATALOG_CHANGED');
+    expect(ctx.request).not.toHaveBeenCalled();
+  },
+);

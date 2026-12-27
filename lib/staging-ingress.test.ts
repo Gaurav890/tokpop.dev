@@ -77,3 +77,20 @@ it('starts the guarded staging entry point even when the platform falls back to 
   expect(stageManifest(original).scripts.start).toBe('node ops/staging/server.mjs');
   expect(original.scripts.start).toBe('next start');
 });
+
+it('allows public comparisons separately and confines private rehearsal actions to the fixture repository', async () => {
+  const { decisionStagingRequest: check } = await import('../ops/staging/server.mjs');
+  const env = { TOKPOP_PREVIEW: '1', TOKPOP_DECISIONS: '1', TOKPOP_POLICY: '1' },
+    fixture = { organization: '77', repository: '90', owner: '17' };
+  expect(check('POST', '/api/v2/public/resolve', {}, null)).toBeNull();
+  expect(check('POST', '/api/v2/public/resolve', env, null)).toBe('public');
+  expect(check('POST', '/api/v2/repositories/77/90/reviews', env, fixture)).toBe('fixture');
+  for (const route of [
+    '/api/v2/repositories/78/90/reviews',
+    '/api/v2/repositories/77/91/reviews',
+    '/api/v2/runs',
+    '/api/v2/rates/77',
+    '/api/v1/metrics/batches',
+  ])
+    expect(check('POST', route, env, fixture)).toBeNull();
+});

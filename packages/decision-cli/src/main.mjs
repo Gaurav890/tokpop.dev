@@ -1,4 +1,5 @@
 import { isMainThread, parentPort, workerData } from 'node:worker_threads';
+import manifest from '../package.json' with { type: 'json' };
 import { evaluateHook, hookPlan, hookApply, hookRemove, hookDoctor, nativeEvent } from './hooks.mjs';
 import { runCommand } from './runs/index.mjs';
 import { serve } from './protocol.mjs';
@@ -37,6 +38,7 @@ tokpop hooks remove --client CLIENT --scope SCOPE
 tokpop doctor [--client CLIENT]
 tokpop run start --decision ID --source claude|codex --local
 tokpop run pause|resume|retry|switch|stop|show|send|revoke|purge ID
+tokpop run value ID --catalog FILE --digest SHA256
 tokpop run list
 tokpop unlink
 Use --json for machine-readable output.`;
@@ -98,6 +100,12 @@ async function main(argv) {
       'basis',
       'reason',
       'workspace',
+      'catalog',
+      'digest',
+      'tier',
+      'channel',
+      'region',
+      'context-band',
       'preview',
     ],
     unlink: [],
@@ -195,7 +203,7 @@ async function main(argv) {
       value = flags.client
         ? await hookDoctor(ctx, flags.client, flags.scope)
         : {
-            version: '0.1.0',
+            version: manifest.version,
             platform: process.platform,
             node: process.versions.node,
             linked: !!(await load(dir, 'link')),

@@ -82,3 +82,31 @@ export function inspectDependencies(tree: Tree, importer: string) {
     };
   }
 }
+
+export function dependencyInventory(tree: Tree) {
+  try {
+    const result = snapshot(tree, ['https://registry.npmjs.org/']);
+    if (result.items.size > 512) fail('INVENTORY_LIMIT');
+    return {
+      manager: result.manager,
+      importers: result.importers,
+      issues: [...result.issues].sort(),
+      items: [...result.items]
+        .map(([key, e]) => ({
+          importer: key.split('\0')[0],
+          name: e.artifact.name,
+          scope: e.scope,
+          artifact: e.artifact,
+        }))
+        .sort((a, b) => compareKeys(a.importer, b.importer) || compareKeys(a.name, b.name)),
+    };
+  } catch (error) {
+    return {
+      manager: null,
+      importers: [],
+      items: [],
+      issues: [error instanceof InputError ? error.message : 'INVALID_INPUT'],
+    };
+  }
+}
+const compareKeys = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);

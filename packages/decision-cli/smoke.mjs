@@ -32,6 +32,10 @@ try {
   npm(['install', '--ignore-scripts', '--no-audit', '--no-fund', join(temp, pack.filename)], root);
   const bin = join(root, 'node_modules', '.bin', 'tokpop');
   assert.match(execFileSync(bin, ['--help'], { env, cwd: root, encoding: 'utf8' }), /tokpop choose/);
+  const diagnostics = JSON.parse(
+    execFileSync(bin, ['doctor', '--json'], { env, cwd: root, encoding: 'utf8' }),
+  );
+  assert.equal(diagnostics.version, pack.version);
   const project = join(temp, 'application');
   mkdirSync(project);
   const manifest = { name: 'demo', version: '1.0.0' };

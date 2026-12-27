@@ -9,7 +9,9 @@ export class ServiceError extends Error {
 export function reject(status: number, code: string): never {
   throw new ServiceError(status, code);
 }
-export function staged(flag: 'POLICY' | 'GITHUB_APP' | 'RUN_SHARE' | 'DECISIONS') {
+export function staged(
+  flag: 'POLICY' | 'GITHUB_APP' | 'RUN_SHARE' | 'DECISIONS' | 'PREVIEW' | 'METER_RATES',
+) {
   if (process.env['TOKPOP_' + flag] !== '1') reject(404, 'UNAVAILABLE');
 }
 export function sameOrigin(request: Request) {

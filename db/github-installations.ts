@@ -35,6 +35,13 @@ export async function startInstall(user: GitHubSession, tenant: string, reposito
   const state = tenant + '.' + randomToken();
   await getDatabase().transaction(async (tx) => {
     await owner(tx, tenant, user);
+    await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1,18))', [
+      JSON.stringify([tenant, user.userId, repository]),
+    ]);
+    await tx.query(
+      'DELETE FROM install_states WHERE tenant_id=$1 AND user_id=$2 AND account_generation=$3 AND repository=$4',
+      [tenant, user.userId, user.generation, repository],
+    );
     await tx.query(
       `INSERT INTO install_states(tenant_id,state_hash,user_id,account_generation,repository,target,expires_at)
       VALUES($1,$2,$3,$4,$5,$6,now()+interval '10 minutes')`,
@@ -113,5 +120,17 @@ export async function finishInstall(
     );
     await audit(tx, user, tenant, 'installation.verified', installation);
     return { repository: pending.repository, generation };
+  });
+}
+
+export async function abandonInstall(user: GitHubSession, state: string) {
+  if (!/^[1-9]\d{0,15}\.[A-Za-z0-9_-]{43}$/.test(state)) return;
+  const tenant = state.split('.')[0];
+  await getDatabase().transaction(async (tx) => {
+    await owner(tx, tenant, user);
+    await tx.query(
+      'DELETE FROM install_states WHERE tenant_id=$1 AND state_hash=$2 AND user_id=$3 AND account_generation=$4',
+      [tenant, await sha256(state), user.userId, user.generation],
+    );
   });
 }

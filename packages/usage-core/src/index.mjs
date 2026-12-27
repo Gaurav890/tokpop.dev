@@ -33,7 +33,11 @@ export function projectClaude(event, { final = false } = {}) {
   const raw = claudeFields(m.usage),
     writes = count(raw.cacheCreationInputTokens),
     tiers = m.usage.cache_creation;
-  const [short, long] = cacheWrites(writes, tiers?.ephemeral_5m_input_tokens, tiers?.ephemeral_1h_input_tokens);
+  const [short, long] = cacheWrites(
+    writes,
+    tiers?.ephemeral_5m_input_tokens,
+    tiers?.ephemeral_1h_input_tokens,
+  );
   return {
     source: 'claude',
     session,
@@ -75,7 +79,8 @@ export function projectCodex(record, { session, turn, model } = {}) {
   const badReasoning =
     u.reasoning_output_tokens != null && (reasoning === null || output === null || reasoning > output);
   const badTotal =
-    u.total_tokens != null && (count(u.total_tokens) === null || u.total_tokens !== finiteSum([input, output]));
+    u.total_tokens != null &&
+    (count(u.total_tokens) === null || u.total_tokens !== finiteSum([input, output]));
   const counters = {
     uncached_input: valid ? input - cached : null,
     cache_read: cached,
@@ -186,15 +191,25 @@ export function valueAtRate(sample, card, billing) {
     return null;
   let total = 0n;
   for (const key of billable) {
-    const units = sample.counters[key];
-    if (units === 0) continue;
-    const rate = card.per_million?.[key];
-    if (typeof rate !== 'string' || !/^(0|[1-9]\d{0,11})(\.\d{1,12})?$/.test(rate)) return null;
-    const [whole, fraction = ''] = rate.split('.');
-    total += BigInt(units) * BigInt(whole + fraction.padEnd(12, '0'));
+    const cost = componentCharge(sample.counters[key], card.per_million?.[key]);
+    if (cost === null) return null;
+    total += cost;
   }
+  const amount = decimalCharge(total);
+  if (amount === null) return null;
+  return { amount, currency: card.currency, basis: 'modeled', rate_revision: card.revision };
+}
+
+/** Integers in 10^-18 currency units, from a decimal rate per million. */
+export function componentCharge(units, rate) {
+  if (!Number.isSafeInteger(units) || units < 0) return null;
+  if (units === 0) return 0n;
+  if (typeof rate !== 'string' || !/^(0|[1-9]\d{0,11})(\.\d{1,12})?$/.test(rate)) return null;
+  const [whole, fraction = ''] = rate.split('.');
+  return BigInt(units) * BigInt(whole + fraction.padEnd(12, '0'));
+}
+export function decimalCharge(total) {
   const digits = total.toString().padStart(19, '0');
   if (digits.length - 18 > 18) return null;
-  const amount = digits.slice(0, -18) + '.' + digits.slice(-18).replace(/0+$/, '').padEnd(2, '0');
-  return { amount, currency: card.currency, basis: 'modeled', rate_revision: card.revision };
+  return digits.slice(0, -18) + '.' + digits.slice(-18).replace(/0+$/, '').padEnd(2, '0');
 }

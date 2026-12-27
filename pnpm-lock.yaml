@@ -84,6 +84,9 @@ importers:
       tailwindcss:
         specifier: 4.2.1
         version: 4.2.1
+      tsx:
+        specifier: 4.23.15
+        version: 4.23.15
       typescript:
         specifier: 5.9.3
         version: 5.9.3
@@ -171,7 +174,14 @@ importers:
 
   packages/scoring: {}
 
-  packages/usage-core: {}
+  packages/usage-core:
+    dependencies:
+      '@tokpop/decision-contracts':
+        specifier: workspace:*
+        version: link:../decision-contracts
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
 packages:
 

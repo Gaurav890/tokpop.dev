@@ -85,6 +85,62 @@
       "when": 1798362885887,
       "tag": "0011_scoped_link_capabilities",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798363717194,
+      "tag": "0012_repository_previews",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798364070675,
+      "tag": "0013_repository_onboarding",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798364422721,
+      "tag": "0014_scoped_reviews",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1798364508166,
+      "tag": "0015_reviewer_generation",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798364770580,
+      "tag": "0016_meter_rate_catalogs",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798365219086,
+      "tag": "0017_preview_authority",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798365305333,
+      "tag": "0018_observation_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798365820103,
+      "tag": "0019_preview_tenant_policies",
+      "breakpoints": true
     }
   ]
 }

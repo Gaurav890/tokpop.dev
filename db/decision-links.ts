@@ -54,7 +54,7 @@ const authorityQuery = `SELECT r.repository,r.target,i.installation,i.generation
  JOIN app_installations i USING(tenant_id,installation,generation) JOIN repository_access a ON a.tenant_id=r.tenant_id AND a.repository=r.repository AND a.installation_generation=r.generation
  JOIN memberships m ON m.tenant_id=a.tenant_id AND m.user_id=a.user_id AND m.account_generation=a.account_generation JOIN users u ON u.id=a.user_id AND u.account_generation=a.account_generation
  WHERE r.tenant_id=$1 AND r.repository=$2 AND a.user_id=$3 AND a.account_generation=$4 AND i.state='active' AND a.expires_at>now() FOR SHARE OF r,i,a,m`;
-async function access(
+export async function repositoryAccess(
   tx: PoolClient,
   tenant: string,
   repository: string,
@@ -81,10 +81,10 @@ export async function confirmLink(
 ) {
   if (!freshSession(user)) reject(401, 'REAUTHENTICATE');
   const args = [body.tenant, body.repository, user.userId, user.generation!, body.access !== 'read'] as const;
-  const prior = await getDatabase().transaction((tx) => access(tx, ...args));
+  const prior = await getDatabase().transaction((tx) => repositoryAccess(tx, ...args));
   const remote = await connect(prior.installation, body.repository);
   return getDatabase().transaction(async (tx) => {
-    const r = await access(tx, ...args);
+    const r = await repositoryAccess(tx, ...args);
     if (
       remote.owner !== body.tenant ||
       r.generation !== prior.generation ||
@@ -159,7 +159,7 @@ export async function authorize(
   if ('user' in t) {
     if (capability !== 'bind') reject(403, 'CAPABILITY_REQUIRED');
     if (!freshSession(t.user)) reject(401, 'REAUTHENTICATE');
-    const r = await access(tx, t.tenant, t.repository, t.user.userId, t.user.generation!, true);
+    const r = await repositoryAccess(tx, t.tenant, t.repository, t.user.userId, t.user.generation!, true);
     return {
       tenant: t.tenant,
       link: 'browser-' + t.user.generation,
@@ -183,7 +183,7 @@ export async function authorize(
   const write = capability !== 'read';
   if (write && (!l.writable || !['write', capability].includes(l.access_mode)))
     reject(403, 'CAPABILITY_REQUIRED');
-  const r = await access(tx, t.tenant, l.repository, l.user_id, l.account_generation, write);
+  const r = await repositoryAccess(tx, t.tenant, l.repository, l.user_id, l.account_generation, write);
   if (r.generation !== l.generation) reject(409, 'INSTALLATION_CHANGED');
   return {
     tenant: t.tenant,

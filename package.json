@@ -25,7 +25,9 @@
     "test:app": "vitest run app",
     "test:postgres": "vitest run --config vitest.postgres.config.ts",
     "test:contracts": "vitest run packages/decision-contracts",
-    "test:evidence": "vitest run packages/csv-evidence"
+    "test:evidence": "vitest run packages/csv-evidence",
+    "preview:work": "tsx ops/preview-work.ts",
+    "preview:observe": "tsx ops/preview-observe.ts"
   },
   "dependencies": {
     "@ai-native-profile/adapters": "workspace:*",
@@ -56,7 +58,8 @@
     "tailwindcss": "4.2.1",
     "typescript": "5.9.3",
     "vite": "8.0.16",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.11",
+    "tsx": "4.23.15"
   },
   "type": "module",
   "pnpm": {

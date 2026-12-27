@@ -6,6 +6,11 @@
   "exports": {
     ".": "./src/index.mjs",
     "./activity-v1": "./src/activity-v1.mjs",
-    "./dedicated-readers": "./src/dedicated-readers.mjs"
+    "./dedicated-readers": "./src/dedicated-readers.mjs",
+    "./rates": "./src/rates.ts"
+  },
+  "dependencies": {
+    "@tokpop/decision-contracts": "workspace:*",
+    "zod": "4.6.7"
   }
 }

@@ -129,5 +129,93 @@
       "4718f7a6ef949f4b20fcd53b3d30817623beb449321a1269ec203cc0ea650ee8",
       "5ec3ec7f4cb76bb4825cb63c727f79b5c32204fd56e2d8c20bf477335e4046db"
     ]
+  },
+  {
+    "tag": "0012_repository_previews",
+    "when": 1798363717194,
+    "hash": "6d1513076175e60b8022f17eafd90df24c53068d87bc69af33e5c46e789c5d65",
+    "layouts": [
+      "b5987dfa2677db9e124df6c158dc3f4bbd237f7b4f2cbb52eaf34478da6710e9",
+      "535952fd428afc738b2f3fa3072d9819a39887940c15f136f3fbfb1ac139b89a",
+      "09f9fdf37eb8e820c21631d0f5f1d3af4c8fb7c31ce0d39dfe57bf29cb56596c",
+      "311d86e72bc8fae63b88f203a325d2c5c6a9b480aa9812d6da910b8d6ad9c42f"
+    ]
+  },
+  {
+    "tag": "0013_repository_onboarding",
+    "when": 1798364070675,
+    "hash": "8b58e0afb8d3afd2f59c3bddc8b4f31112886d8a18ac7301829822e1835be679",
+    "layouts": [
+      "99afe21b5732121a7e7c5b26a3e7a5c34e4b364227d58910623d69558df86753",
+      "71be39cb4acf72881abe9ff86bfe8c6d2aeac4e678471178301b252c226cadd1",
+      "fcb74f4d433cc686e98d7a9c7bf7bf3fd59e412487ce062957759b670dfb1763",
+      "58749a75eccdc95e528ba8d9d0d62c1391e8a4fb331b5cb3cf16fc56b9a0439c"
+    ]
+  },
+  {
+    "tag": "0014_scoped_reviews",
+    "when": 1798364422721,
+    "hash": "c43e871e01486c2aeb3489e2764c2b23842d39ba848fb8829c12ffe2bca86ef1",
+    "layouts": [
+      "48122ad64ed83076ddc11811f892e6a0b2892bc937cca606c10eec716e06e864",
+      "47eb6b7e97bbec37d3b56760c8d321ec6194f32762d4137d069bfce00d29f8af",
+      "05a6ed3273aa37988085f4e2b5658805dacba912eeec330d14a6c7cc8744a4e2",
+      "5bc6daa47350eb68223987907421df9a596183d405589c0fc78b6db40bef16f2"
+    ]
+  },
+  {
+    "tag": "0015_reviewer_generation",
+    "when": 1798364508166,
+    "hash": "eff5cffe1e367f22af340dd551abcdfce82c9b0fdb8831b97c159193527d5150",
+    "layouts": [
+      "8ace164582d8a9a30dc8f6490b2c7def4e578fec79101800f38e331ae3a753bd",
+      "ec6c77be03fa1e86da6130292d0ebf15e0f76771483465b6b9cfc8752cee3114",
+      "8416e4cfae44e86840ca7faed8a0b77b7ee31477fa3c478f0f098a8fe42f5e75",
+      "fd4225213dc7fba488770ba4ff7595d8a1fbd5e1fc2f9765b9d154ea20c6ea4f"
+    ]
+  },
+  {
+    "tag": "0016_meter_rate_catalogs",
+    "when": 1798364770580,
+    "hash": "459b0ffb913c4ec7f25daa1b31709afecca798a3a2554cc94ffcb219dc2ea413",
+    "layouts": [
+      "07abcb0973e5536cabf4428b824112f3023038b05c7a31457cad42b70cc1224f",
+      "414a9fec1b8a2bb20fac31082506177995b138013c9f293e1da58065a52efad2",
+      "0e2a48e812cf64fabe01db2be79f197fabc4282f689a6ce9e8d6cba5e5618eb9",
+      "a272867a6f7090b5245b4a45dad2ddef9c58d86dad42db1c78a67390afdf6751"
+    ]
+  },
+  {
+    "tag": "0017_preview_authority",
+    "when": 1798365219086,
+    "hash": "b444c1baa1b69aeafab8655c450cfe4274631c64711a076af5c355eb0af18196",
+    "layouts": [
+      "9c62ce943fec36ad8448eb07cc1f25045b67ce5950d3ed6538a420810faa75cf",
+      "f7cd8ed8d87425f036080d6227bb8cfc7ba0335828f07eb290a150090c2d4fde",
+      "de52ce8f58ba20163bc814160407bf034d339b400349fb3cad65a15ffec91c8e",
+      "876ecf607b7b6ffabb9c0f4e313ec3259e683d73d534cbaa5f87824ac6a7cad2"
+    ]
+  },
+  {
+    "tag": "0018_observation_history",
+    "when": 1798365305333,
+    "hash": "89f7c38a9a403c0fc73756dbe882d034cd2ac17cc250fdd05b5a9d9858860755",
+    "layouts": [
+      "19addabb5361c811f8f2504eeab36be4d5c14cf1af829a70bd77f541199e8c19",
+      "2404f1e5e737dfeaed5c64eb29bf750160d6ca6071629308177ff29826d4cc97",
+      "f5eb31f0e9ec9a5011440cd22d72b2098a7ff82f29aab94cf2e0edb9639bf861",
+      "8a61fca1ac2e3d263b005c2ea227ffbd524afcf3e4dcea6e61b13828e763a033"
+    ]
+  },
+  {
+    "tag": "0019_preview_tenant_policies",
+    "when": 1798365820103,
+    "hash": "4a9ae79eddb98f9a211f2d62cf5ee48e5bf4c636ec938c750631e5ba864572f8",
+    "layouts": [
+      "14f1b5e8233fa15bd5487289ccb02088915f4eff04075864ee0514b821c311b1",
+      "26f83462639430e53b03b266ba039ae7c517158aa9fbd6172377fba79a8ab7dc",
+      "48ad766a70d45e359d17270e8df18d333d14dd920d38918efa459ee8b8ad4bc5",
+      "8a3ca25cd051f686898f1d662cb5d0e0aa12219e356889c775a837cd67356cfa"
+    ]
   }
 ]

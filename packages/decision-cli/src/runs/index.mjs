@@ -4,7 +4,8 @@ import path from 'node:path';
 import { decisionReceipt, canonicalJson } from '@tokpop/decision-contracts';
 import { transferPlan, usage } from '@tokpop/decision-contracts/meter';
 import { openDedicatedSource } from '@tokpop/usage-core/dedicated-readers';
-import { load, save, locked, validId, sha, fail, missing } from '../local.mjs';
+import { valueUsage, rateCatalog, catalogDigest } from '@tokpop/usage-core/rates';
+import { load, save, locked, validId, sha, fail, missing, smallFile } from '../local.mjs';
 const reasons = ['assertion_failed', 'build_failed', 'repair', 'interrupted'];
 async function choice(ctx, id, fresh = true) {
   if (!validId(id)) fail(64, 'DECISION_REQUIRED');
@@ -91,6 +92,7 @@ async function openSpan(ctx, selected, flags, attempt, segment, reason) {
     key: randomBytes(32).toString('base64url'),
     decision: selected.id,
     artifact: selected.artifact,
+    tenant: selected.scope.tenant,
   };
   try {
     await fs.lstat(location);
@@ -133,7 +135,7 @@ async function finish(run, complete) {
     digest: sha(canonicalJson(events)),
     gaps: normalized.gap_codes,
   };
-  run.spans.push({ meta, events });
+  run.spans.push({ meta, events, ended_at: new Date().toISOString(), tenant: s.tenant ?? null });
   run.active = null;
 }
 async function getRun(ctx, id) {
@@ -269,6 +271,36 @@ export async function runCommand(ctx, op, id, flags) {
         .map((n) => n.slice(0, -5))
         .sort(),
     };
+  if (op === 'value') {
+    if (!flags.catalog || !/^[0-9a-f]{64}$/.test(flags.digest ?? ''))
+      fail(64, 'PINNED_RATE_CATALOG_REQUIRED');
+    const run = await getRun(ctx, id);
+    const card = rateCatalog.parse(JSON.parse(await smallFile(path.resolve(flags.catalog), 1024 * 1024)));
+    if (catalogDigest(card) !== flags.digest) fail(3, 'RATE_CATALOG_CHANGED');
+    const tenant = run.spans[0]?.tenant ?? null;
+    if (card.tenant !== null && (!tenant || run.spans.some((s) => s.tenant !== card.tenant)))
+      fail(3, 'RATE_SCOPE_MISMATCH');
+    const dimensions = Object.fromEntries(
+      ['tier', 'channel', 'region', 'context_band'].flatMap((k) =>
+        flags[k.replace('_', '-')] ? [[k, flags[k.replace('_', '-')]]] : [],
+      ),
+    );
+    return valueUsage(
+      card,
+      run.spans.flatMap((s) => s.events),
+      Object.fromEntries(
+        run.spans.map((s) => [s.meta.span, { from: s.meta.started_at, until: s.ended_at ?? null }]),
+      ),
+      {
+        tenant,
+        dimensions,
+        complete:
+          run.state === 'stopped' &&
+          !run.active &&
+          run.spans.every((s) => s.meta.count > 0 && !s.meta.gaps.length),
+      },
+    );
+  }
   if (op === 'show') return preview(await getRun(ctx, id));
   return locked(ctx.dir, async () => {
     if (op === 'start') {
@@ -341,7 +373,8 @@ export async function runCommand(ctx, op, id, flags) {
       if (op === 'switch' && selected.id === run.decision) fail(64, 'NEW_DECISION_REQUIRED');
       const a = run.attempt + (op === 'retry' ? 1 : 0),
         s = run.segment + (op === 'switch' ? 1 : 0);
-      await finish(run, false);
+      const interrupted = op === 'retry' && flags.reason === 'interrupted';
+      await finish(run, !interrupted);
       // Seal the previous range even if the new binding or consent fails.
       run.state = 'paused';
       await save(ctx.dir, id, run);

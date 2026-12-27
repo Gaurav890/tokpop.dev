@@ -25,12 +25,15 @@ export type InstallProof = {
   repository: string;
   githubUser: string;
 };
-async function api(path: string, token: string) {
+async function api(path: string, token: string, update?: { method: 'POST' | 'PATCH'; body: unknown }) {
   const response = await fetch('https://api.github.com' + path, {
+    method: update?.method ?? 'GET',
+    ...(update && { body: JSON.stringify(update.body) }),
     cache: 'no-store',
     redirect: 'error',
     signal: AbortSignal.timeout(6000),
     headers: {
+      'Content-Type': 'application/json',
       Authorization: 'Bearer ' + token,
       Accept: 'application/vnd.github+json',
       'X-GitHub-Api-Version': '2022-11-28',
@@ -64,7 +67,11 @@ export async function verifyInstallation(
     !Object.entries(permissions).every(([k, v]) => info.permissions[k] === v)
   )
     reject(403, 'INSTALLATION_UNVERIFIED');
-  const user = await auth({ type: 'oauth-user', code, redirectUrl: origin + '/api/v2/installations/callback' });
+  const user = await auth({
+    type: 'oauth-user',
+    code,
+    redirectUrl: origin + '/api/v2/installations/callback',
+  });
   const [identity, repo] = await Promise.all([
     api('/user', user.token),
     api('/repositories/' + providerId(repository), user.token),
@@ -93,7 +100,7 @@ export async function verifyInstallation(
   };
 }
 
-export async function decisionRepository(installation: string, repository: string) {
+async function scopedRepository(installation: string, repository: string, checks: boolean) {
   const { appId } = appSettings(),
     privateKey = process.env.TOKPOP_APP_PRIVATE_KEY;
   if (!privateKey) reject(503, 'APP_CONFIGURATION');
@@ -101,14 +108,32 @@ export async function decisionRepository(installation: string, repository: strin
     type: 'installation',
     installationId: Number(providerId(installation)),
     repositoryIds: [Number(providerId(repository))],
-    permissions: { contents: 'read', metadata: 'read', pull_requests: 'read' },
+    permissions: {
+      contents: 'read',
+      metadata: 'read',
+      pull_requests: 'read',
+      ...(checks && { checks: 'write' as const }),
+    },
   });
   const repo = await api('/repositories/' + repository, grant.token);
   if (providerId(repo.id) !== repository || !/^[\w.-]+\/[\w.-]+$/.test(repo.full_name))
     reject(403, 'INSTALLATION_UNVERIFIED');
   return {
     name: repo.full_name as string,
+    defaultBranch: typeof repo.default_branch === 'string' ? (repo.default_branch as string) : undefined,
     owner: providerId(repo.owner.id),
     read: (path: string) => api('/repos/' + repo.full_name + path, grant.token),
+    setPreview: (id: string | null, body: Record<string, unknown>) =>
+      api('/repos/' + repo.full_name + '/check-runs' + (id ? '/' + providerId(id) : ''), grant.token, {
+        method: id ? 'PATCH' : 'POST',
+        body,
+      }),
   };
 }
+
+export async function decisionRepository(installation: string, repository: string) {
+  const { name, owner, read, defaultBranch } = await scopedRepository(installation, repository, false);
+  return { name, owner, read, ...(defaultBranch && { defaultBranch }) };
+}
+export const previewRepository = (installation: string, repository: string) =>
+  scopedRepository(installation, repository, true);

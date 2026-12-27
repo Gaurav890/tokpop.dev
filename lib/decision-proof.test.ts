@@ -24,7 +24,9 @@ const files = ['package.json', 'package-lock.json'].map((path, i) => ({
   mode: '100644',
   path,
   size: Buffer.byteLength(blobs[i]),
-  sha: String(i + 1).repeat(40),
+  sha: createHash('sha1')
+    .update('blob ' + Buffer.byteLength(blobs[i]) + '\0' + blobs[i])
+    .digest('hex'),
 }));
 const internal = { type: 'blob', mode: '100644', path: 'lib/internal.js', sha: '9'.repeat(40), size: 100 };
 function provider(options: { wrongHead?: boolean; truncated?: boolean; actor?: number } = {}) {

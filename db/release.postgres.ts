@@ -390,8 +390,12 @@ it('separates drafts from admission and atomically queues a single publication d
     repository: null,
     rules: { ...baseline, deny_names: ['example'] },
   });
+  if (!('draft' in draft)) throw new Error('Expected a draft receipt.');
   expect((await readPolicy(owner, 'policy-org', null)).rules.deny_names).toEqual([]);
   await expect(readPolicy(other, 'policy-org', null)).rejects.toMatchObject({ status: 404 });
+  await expect(
+    changePolicy(owner, 'policy-org', { op: 'publish', repository: null, draft: draft.draft, expected_revision: 0 }, '"' + draft.etag + '"'),
+  ).rejects.toThrow('SIMULATION_REQUIRED');
   const simulation = await changePolicy(owner, 'policy-org', {
     op: 'simulate',
     repository: null,
@@ -447,6 +451,7 @@ it('separates drafts from admission and atomically queues a single publication d
     getDatabase().transaction((tx) => evaluatePublishedPolicy(tx, 'policy-org', 'repo', facts));
   expect((await evaluate()).result).toBe('verified_noop');
   const weaker = await changePolicy(owner, 'policy-org', { op: 'draft', repository: null, rules: baseline });
+  if (!('draft' in weaker)) throw new Error('Expected a draft receipt.');
   expect((await evaluate()).result).toBe('verified_noop');
   facts.scope.policy_digest = 'a'.repeat(64);
   expect((await evaluate()).reasons).toContain('POLICY_CHANGED');
@@ -1105,4 +1110,314 @@ it('enforces the anonymous, link and tenant request budgets independently', asyn
     });
     await db.transaction((tx) => budget(tx, key + '-other', limit));
   }
+});
+
+async function enrollPreview() {
+  const members = await accounts();
+  for (const [key, value] of Object.entries({
+    TOKPOP_GITHUB_APP: '1',
+    TOKPOP_PREVIEW: '1',
+    TOKPOP_APP_ID: '8',
+    TOKPOP_APP_ORIGIN: 'https://fixture.invalid',
+    TOKPOP_APP_SLUG: 'fixture',
+  }))
+    vi.stubEnv(key, value);
+  await createOrganization(members[0], '77');
+  await pool.query("INSERT INTO installation_routes VALUES('42','77')");
+  await pool.query(
+    "INSERT INTO app_installations(tenant_id,installation,app,generation,state) VALUES('77','42','8',1,'active')",
+  );
+  await pool.query("INSERT INTO installed_repositories VALUES('77','90','42',1,'staging')");
+  await pool.query(
+    "INSERT INTO memberships(tenant_id,user_id,account_generation,role) VALUES('77',$1,$2,'reviewer')",
+    [members[1].userId, members[1].generation],
+  );
+  for (const u of members)
+    await pool.query(
+      "INSERT INTO repository_access(tenant_id,user_id,account_generation,repository,installation_generation,access_level,expires_at) VALUES('77',$1,$2,'90',1,'write',now()+interval '1 hour')",
+      [u.userId, u.generation],
+    );
+  return members;
+}
+async function queuePreview() {
+  const id = randomUUID();
+  await pool.query(
+    "INSERT INTO github_inbox(tenant_id,delivery,installation,generation,event,normalized) VALUES('77',$1,'42',1,'pull_request',$2)",
+    [id, { repository: '90', number: '7' }],
+  );
+  await pool.query(
+    "INSERT INTO github_outbox(tenant_id,delivery,generation,lane) VALUES('77',$1,1,'preview')",
+    [id],
+  );
+}
+it('keeps verifier evidence append-only and enforces tenant scope for the application table owner', async () => {
+  await enrollPreview();
+  const tables = [
+    'artifact_observation_history',
+    'artifact_observations',
+    'repository_previews',
+    'repository_setup',
+    'review_cases',
+    'policy_draft_simulations',
+    'meter_rate_catalogs',
+  ];
+  expect(
+    (
+      await pool.query(
+        'SELECT 1 FROM pg_class WHERE relname=ANY($1::text[]) AND relrowsecurity AND relforcerowsecurity',
+        [tables],
+      )
+    ).rowCount,
+  ).toBe(tables.length);
+  const role = 'preview_owner_' + randomUUID().replaceAll('-', '');
+  const tx = await pool.connect();
+  try {
+    await tx.query('BEGIN');
+    await tx.query('CREATE ROLE ' + role + ' NOSUPERUSER NOBYPASSRLS');
+    await tx.query('GRANT CREATE ON SCHEMA public TO ' + role);
+    await tx.query('ALTER TABLE artifact_observation_history OWNER TO ' + role);
+    await tx.query('SET LOCAL ROLE ' + role);
+    await tx.query("SELECT set_config('tokpop.tenant','77',true)");
+    await tx.query(
+      "INSERT INTO artifact_observation_history(tenant_id,repository,digest,report) VALUES('77','90','fixture','{}')",
+    );
+    expect((await tx.query('SELECT digest FROM artifact_observation_history')).rows).toEqual([
+      { digest: 'fixture' },
+    ]);
+    expect((await tx.query("UPDATE artifact_observation_history SET report='{}'")).rowCount).toBe(0);
+    expect((await tx.query('DELETE FROM artifact_observation_history')).rowCount).toBe(0);
+    await tx.query("SELECT set_config('tokpop.tenant','78',true)");
+    expect((await tx.query('SELECT 1 FROM artifact_observation_history')).rowCount).toBe(0);
+    await expect(
+      tx.query(
+        "INSERT INTO artifact_observation_history(tenant_id,repository,digest,report) VALUES('77','90','other','{}')",
+      ),
+    ).rejects.toThrow(/row-level security/);
+  } finally {
+    await tx.query('ROLLBACK');
+    tx.release();
+  }
+});
+it('consumes durable pull previews once and recovers a provider acknowledgement lost after creation', async () => {
+  const { previewProvider } = await import('./fixtures/preview-provider');
+  const { workPreview } = await import('./repository-preview');
+  await enrollPreview();
+  await queuePreview();
+  const { state, connect } = previewProvider();
+  state.ambiguous = true;
+  await expect(workPreview('77', '90', connect)).rejects.toThrow('TIMEOUT');
+  expect((await pool.query('SELECT * FROM github_outbox')).rowCount).toBe(1);
+  expect(await workPreview('77', '90', connect)).toEqual({ state: 'processed', pulls: 1 });
+  expect(state.writes).toHaveLength(1);
+  expect((await pool.query('SELECT outcome,provider_check FROM repository_previews')).rows[0]).toMatchObject({
+    provider_check: '22',
+    outcome: { result: 'incomplete' },
+  });
+  expect((await workPreview('77', '90', connect)).state).toBe('idle');
+  state.hidden = true;
+  await queuePreview();
+  await workPreview('77', '90', connect);
+  expect(state.writes).toHaveLength(1);
+  expect(
+    (await pool.query("SELECT count(*)::int AS n FROM policy_evaluations WHERE state='open'")).rows[0].n,
+  ).toBe(1);
+  vi.stubEnv('TOKPOP_PREVIEW', '0');
+  await expect(workPreview('77', '90', connect)).rejects.toThrow('UNAVAILABLE');
+});
+it('checks queued decision bindings immediately and rechecks them at expiry', async () => {
+  await enrollPreview();
+  const { previewProvider } = await import('./fixtures/preview-provider');
+  const { workPreview } = await import('./repository-preview');
+  const { select } = await import('../packages/resolver/src');
+  const { baseline } = await import('../packages/decision-contracts/src/policy');
+  const { envelope } = (await import('../packages/decision-contracts/fixtures/v1/decision-vectors.json'))
+    .default;
+  const { connect, state } = previewProvider();
+  const scope = { ...envelope.scope, tenant: '77', repository: '90', installation: '42', target: 'staging' };
+  const input = {
+    scope,
+    decision_id: 'queued-binding',
+    issued_at: new Date().toISOString(),
+    profiles: [scope.profile],
+    policy: baseline,
+    entries: [],
+    set_complete: false,
+    mapped: false,
+    context_ready: false,
+    context_expires_at: null,
+  };
+  await pool.query(
+    "INSERT INTO decision_records(tenant_id,decision,repository,actor,input,result) VALUES('77',$1,'90',$2,$3,$4)",
+    [input.decision_id, scope.actor, input, select(input)],
+  );
+  await pool.query(
+    "INSERT INTO decision_bindings(tenant_id,decision,repository,pr,head_oid,importer,task,state,recheck_at) VALUES('77',$1,'90',7,$2,'.',$3,'queued',now()+interval '1 day')",
+    [input.decision_id, state.head, scope.task],
+  );
+  const bindingState = async () =>
+    (await pool.query('SELECT state FROM decision_bindings WHERE decision=$1', [input.decision_id])).rows[0]
+      .state;
+  expect((await workPreview('77', '90', connect)).state).toBe('processed');
+  expect(await bindingState()).toBe('checked');
+  expect((await workPreview('77', '90', connect)).state).toBe('idle');
+  await pool.query("UPDATE decision_bindings SET recheck_at=now()-interval '1 second' WHERE decision=$1", [
+    input.decision_id,
+  ]);
+  expect((await workPreview('77', '90', connect)).state).toBe('processed');
+  expect(await bindingState()).toBe('expired');
+  expect((await workPreview('77', '90', connect)).state).toBe('idle');
+});
+it('restarts denied installations with a fresh state and fences repository inventory by owner, generation and current base', async () => {
+  const [owner, reviewer] = await enrollPreview();
+  const { startInstall, abandonInstall, finishInstall } = await import('./github-installations');
+  const { getSetup, scanSetup, classifySetup } = await import('./repository-setup');
+  const { previewProvider } = await import('./fixtures/preview-provider');
+  const old = new URL(await startInstall(owner, '77', '90', 'staging')).searchParams.get('state')!;
+  await abandonInstall(owner, old);
+  const next = new URL(await startInstall(owner, '77', '90', 'staging')).searchParams.get('state')!;
+  expect(next).not.toBe(old);
+  await expect(finishInstall(owner, old, '42', 'unused')).rejects.toThrow('INVALID_CALLBACK');
+  const { repo, state } = previewProvider(),
+    connect = async () => ({
+      ...repo,
+      read: (p: string) => (p.startsWith('/rules/') ? Promise.resolve([]) : repo.read(p)),
+    });
+  await expect(scanSetup(reviewer, '77', '90', connect)).rejects.toThrow('OWNER_REQUIRED');
+  const { digest } = await scanSetup(owner, '77', '90', connect);
+  expect((await getSetup(owner, '77', '90')).setup?.observation.rules.bypass).toBe('unknown');
+  expect(await classifySetup(owner, '77', '90', { digest, items: {} }, connect)).toMatchObject({
+    classified: 0,
+  });
+  state.base = 'c'.repeat(40);
+  await expect(classifySetup(owner, '77', '90', { digest, items: {} }, connect)).rejects.toThrow(
+    'BASE_CHANGED',
+  );
+  await expect(getSetup(owner, '78', '90')).rejects.toThrow('INACCESSIBLE');
+});
+it('binds an independent exception to one artifact, head, base, policy and evidence and serializes competing dispositions', async () => {
+  const [owner, reviewer] = await enrollPreview();
+  const { baseline } = await import('../packages/decision-contracts/src/policy');
+  const { canonicalJson } = await import('../packages/decision-contracts/src/shared');
+  const { hash } = await import('../lib/decision-catalog');
+  const { workPreview } = await import('./repository-preview');
+  const { reviewAction, reviewAudit, reviewWorkspace } = await import('./review-cases');
+  const { previewProvider, enrollmentFixture } = await import('./fixtures/preview-provider');
+  const { currentPull, previewDiff } = await import('../lib/preview-github');
+  const { state, connect, repo } = previewProvider();
+  state.change = true;
+  const pull = (await currentPull(repo, enrollmentFixture, 7))!,
+    diff = await previewDiff(repo, enrollmentFixture, pull);
+  const artifact = diff.changes[0].after!.artifact;
+  await pool.query(
+    "INSERT INTO policy_versions(tenant_id,scope,rev,rules,digest,parent_digest,actor) VALUES('77','repo/90',1,$1,$2,$2,'editor')",
+    [{ ...baseline, allow_exceptions: ['UNMAPPED_TASK'] }, 'a'.repeat(64)],
+  );
+  await pool.query("INSERT INTO policy_heads VALUES('77','repo/90',1)");
+  const { importObservation } = await import('./preview-observations');
+  const { activePolicy } = await import('./policy');
+  const policy = await getDatabase().transaction((tx) => activePolicy(tx, '77', '90'));
+  const observation = {
+    schema: 'artifact.observation.v1',
+    ...enrollmentFixture,
+    policy_digest: policy.digest,
+    artifact,
+    facts: { integrity: 'pass', mandatory: 'pass', security: 'pass', license: 'MIT' },
+    source_reference: 'fixture-verifier',
+    observed_at: new Date(Date.now() - 1000).toISOString(),
+    expires_at: new Date(Date.now() + 3600000).toISOString(),
+  };
+  const { app: fixtureApp, ...report } = observation;
+  expect(fixtureApp).toBe('8');
+  const observationDigest = hash(canonicalJson(report));
+  await expect(importObservation(report, '0'.repeat(64))).rejects.toThrow('OBSERVATION_DIGEST_MISMATCH');
+  expect((await importObservation(report, observationDigest)).imported).toBe(true);
+  expect((await importObservation(report, observationDigest)).imported).toBe(false);
+  await queuePreview();
+  await workPreview('77', '90', connect);
+  const item = (await reviewWorkspace(owner, '77', '90')).eligible[0];
+  expect(item.item.reasons).toEqual(['UNMAPPED_TASK']);
+  const cmd = {
+    op: 'request',
+    reason: 'UNMAPPED_TASK',
+    item: item.index,
+    evaluation: item.evaluation,
+    hours: 4,
+  };
+  const c = await reviewAction(owner, '77', '90', cmd, connect),
+    approve = { op: 'approve', reason: 'BOUNDED_EXCEPTION', case: c.id };
+  await expect(reviewAction(owner, '77', '90', approve, connect)).rejects.toThrow('SELF_REVIEW');
+  state.shared = true;
+  await expect(reviewAction(reviewer, '77', '90', approve, connect)).rejects.toThrow(
+    'HEAD_CHANGED_OR_SHARED',
+  );
+  state.shared = false;
+  state.head = 'd'.repeat(40);
+  await expect(reviewAction(reviewer, '77', '90', approve, connect)).rejects.toThrow(
+    'HEAD_CHANGED_OR_SHARED',
+  );
+  state.head = pull.head;
+  await pool.query("UPDATE artifact_observations SET source_reference='other'");
+  await expect(reviewAction(reviewer, '77', '90', approve, connect)).rejects.toThrow('EVIDENCE_CHANGED');
+  await pool.query("UPDATE artifact_observations SET source_reference='fixture-verifier'");
+  const competing = await Promise.allSettled([
+    reviewAction(reviewer, '77', '90', approve, connect),
+    reviewAction(reviewer, '77', '90', approve, connect),
+  ]);
+  expect(competing.filter((v) => v.status === 'fulfilled')).toHaveLength(1);
+  expect(
+    (await reviewAudit(reviewer, '77', '90')).events.filter((r) => r.action === 'review.approved'),
+  ).toHaveLength(1);
+  await workPreview('77', '90', connect);
+  const current = () =>
+    pool
+      .query(
+        "SELECT p.outcome FROM repository_previews p JOIN policy_evaluations v USING(tenant_id,id) WHERE v.state='open'",
+      )
+      .then((r) => r.rows[0].outcome);
+  expect(await current()).toMatchObject({ result: 'allow', reasons: ['SCOPED_EXCEPTION'] });
+  await pool.query("UPDATE artifact_observations SET facts=jsonb_set(facts,'{mandatory}','\"fail\"')");
+  await queuePreview();
+  await workPreview('77', '90', connect);
+  expect(await current()).toMatchObject({ result: 'deny', reasons: ['MANDATORY_FAILURE'] });
+});
+it('isolates approved tariff revisions, handles concurrent repeats, and retains retired provenance', async () => {
+  const [owner, other] = await enrollPreview();
+  const { workspaceRates } = await import('./meter-rates');
+  const c = {
+    schema: 'rates.v1',
+    revision: 'r1',
+    basis: 'customer_estimate',
+    tenant: '77',
+    currency: 'USD',
+    source_reference: 'fixture-contract',
+    cards: [
+      {
+        id: 'card-a',
+        source: 'claude',
+        adapter: 1,
+        model: 'fixture',
+        from: '2026-01-01T00:00:00Z',
+        until: '2027-01-01T00:00:00Z',
+        dimensions: { tier: null, region: null, channel: null, context_band: null },
+        per_million: { uncached: '2', read: '0.5', output: '10', write_5m: null, write_1h: null },
+      },
+    ],
+  };
+  const approve = { op: 'approve', catalog: c };
+  await expect(workspaceRates(other, '77', approve)).rejects.toThrow('RATE_ACCESS_REQUIRED');
+  await expect(workspaceRates(owner, '99', approve)).rejects.toThrow('INACCESSIBLE');
+  const pair = await Promise.all([
+    workspaceRates(owner, '77', approve),
+    workspaceRates(owner, '77', approve),
+  ]);
+  expect(pair[0]).toEqual(pair[1]);
+  await expect(
+    workspaceRates(owner, '77', { op: 'approve', catalog: { ...c, currency: 'EUR' } }),
+  ).rejects.toThrow('RATE_REVISION_CONFLICT');
+  await workspaceRates(owner, '77', { op: 'retire', revision: 'r1' });
+  await expect(workspaceRates(owner, '77', approve)).rejects.toThrow('RATE_REVISION_CONFLICT');
+  expect((await workspaceRates(owner, '77')).catalogs?.[0]).toMatchObject({
+    catalog: c,
+    retired_at: expect.any(Date),
+  });
 });

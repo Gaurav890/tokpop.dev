@@ -99,3 +99,21 @@ export const policyRechecks = pgTable(
     tenantPolicy(),
   ],
 );
+
+export const draftSimulations = pgTable(
+  'policy_draft_simulations',
+  {
+    tenant: tenant(),
+    draft: uuid('draft').notNull(),
+    actor: text('actor').notNull(),
+    account: uuid('account_generation').notNull(),
+    base: text('base_digest').notNull(),
+    result: jsonb('result').notNull(),
+    observed: time('observed_at').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.tenant, t.draft, t.actor, t.account] }),
+    foreignKey({ columns: [t.tenant, t.draft], foreignColumns: [policyDrafts.tenant, policyDrafts.id] }),
+    tenantPolicy(),
+  ],
+);

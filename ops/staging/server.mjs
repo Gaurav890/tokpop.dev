@@ -38,7 +38,8 @@ export function requireStaging(env) {
     !env.DATABASE_URL ||
     new URL(env.DATABASE_URL).hostname !== env.TOKPOP_STAGE_DATABASE_HOST ||
     ['BACKEND_URL', 'STRIPE_SECRET_KEY'].some((k) => env[k]) ||
-    ['TOKPOP_RUN_SHARE', 'TOKPOP_POLICY'].some((k) => env[k] === '1') ||
+    env.TOKPOP_RUN_SHARE === '1' ||
+    (!fixture && ['TOKPOP_POLICY', 'TOKPOP_PREVIEW'].some((k) => env[k] === '1')) ||
     (!fixture && providerSecrets.some((k) => env[k]))
   )
     throw Error('Invalid synthetic staging configuration.');
@@ -69,6 +70,42 @@ export function installationRequest(method, url) {
     return ['/api/auth/github/callback', '/api/v2/installations/callback'].includes(url.pathname);
   }
   return method === 'POST' && ['/api/v2/installations', '/api/v2/webhooks/github'].includes(url.pathname);
+}
+
+export function decisionStagingRequest(method, path, env, fixture) {
+  if (env.TOKPOP_DECISIONS === '1') {
+    if (
+      method === 'GET' &&
+      ([
+        '/resolve',
+        '/evidence',
+        '/integrations/agents',
+        '/api/v2/public/tasks',
+        '/api/v2/public/release',
+      ].includes(path) ||
+        /^\/api\/v2\/public\/evidence\/[a-f0-9]{64}\/[a-f0-9]{64}(?:\/status)?$/.test(path) ||
+        /^\/evidence\/(?:example-r18\/cell-[ab]|[a-f0-9]{64}\/[a-f0-9]{64})$/.test(path))
+    )
+      return 'public';
+    if (method === 'POST' && path === '/api/v2/public/resolve') return 'public';
+  }
+  if (!fixture) return null;
+  if (method === 'GET' && ['/api/v2/workspaces', '/api/auth/session', '/integrations/github'].includes(path))
+    return 'fixture';
+  if (env.TOKPOP_PREVIEW !== '1') return null;
+  const repo = '/api/v2/repositories/' + fixture.organization + '/' + fixture.repository;
+  if (path === repo && ['GET', 'POST'].includes(method)) return 'fixture';
+  if (
+    env.TOKPOP_POLICY === '1' &&
+    ((method === 'GET' && ['reviews', 'audit', 'policies'].some((s) => path === repo + '/' + s)) ||
+      (method === 'POST' &&
+        (path === repo + '/reviews' ||
+          ['draft', 'simulate', 'publish'].some(
+            (s) => path === '/api/v2/policies/' + fixture.organization + '/' + s,
+          ))))
+  )
+    return 'fixture';
+  return null;
 }
 
 // Run from the staging service after the selected fixture owner has signed in.
@@ -127,11 +164,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         return res.end();
       }
       const installation = fixture && installationRequest(req.method, url);
-      if (!installation && !stagingRead(req.method, url.pathname)) {
+      const decision = decisionStagingRequest(req.method, url.pathname, process.env, fixture);
+      if (!installation && !decision && !stagingRead(req.method, url.pathname)) {
         res.writeHead(404, { 'cache-control': 'no-store' });
         return res.end();
       }
-      if (!installation) delete req.headers.cookie;
+      if (!installation && decision !== 'fixture') delete req.headers.cookie;
       delete req.headers.authorization;
       res.setHeader('X-Robots-Tag', 'noindex, nofollow');
       return handle(req, res);

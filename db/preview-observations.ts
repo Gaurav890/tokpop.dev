@@ -72,6 +72,10 @@ export async function importObservation(input: unknown, expectedDigest: string) 
       if (!same.rowCount) reject(409, 'OBSERVATION_CONFLICT');
     } else {
       await tx.query(
+        'UPDATE admission_subjects SET due_at=now() WHERE tenant_id=$1 AND ($2::text IS NULL OR repository=$2) AND active',
+        [v.tenant, v.repository],
+      );
+      await tx.query(
         "UPDATE policy_evaluations SET stale_at=now() WHERE tenant_id=$1 AND repository=$2 AND state='open'",
         [v.tenant, v.repository],
       );

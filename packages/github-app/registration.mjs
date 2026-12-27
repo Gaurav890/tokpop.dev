@@ -6,7 +6,20 @@ export const permissions = Object.freeze({
   checks: 'write',
 });
 export const events = ['pull_request', 'push', 'check_run', 'check_suite', 'repository'];
-export function registration(org, origin, name = 'Tokpop Staging') {
+export function requestedPermissions(queue, ruleEvents) {
+  return {
+    ...permissions,
+    ...(queue && { merge_queues: 'read' }),
+    ...(ruleEvents && { administration: 'read' }),
+  };
+}
+export function registration(
+  org,
+  origin,
+  name = 'Tokpop Staging',
+  queue = process.env.TOKPOP_MERGE_QUEUE === '1',
+  ruleEvents = process.env.TOKPOP_RULE_EVENTS === '1',
+) {
   const base = new URL(origin);
   if (!/^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/.test(org) || base.protocol !== 'https:' || base.origin !== origin)
     throw Error('Invalid staging App settings.');
@@ -19,10 +32,15 @@ export function registration(org, origin, name = 'Tokpop Staging') {
     webhook_url: origin + '/api/v2/webhooks/github',
     request_oauth_on_install: 'true',
     'callback_urls[]': origin + '/api/v2/installations/callback',
-    ...permissions,
+    ...requestedPermissions(queue, ruleEvents),
   };
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
-  for (const event of events) url.searchParams.append('events[]', event);
+  for (const event of [
+    ...events,
+    ...(queue ? ['merge_group'] : []),
+    ...(ruleEvents ? ['repository_ruleset', 'branch_protection_rule'] : []),
+  ])
+    url.searchParams.append('events[]', event);
   return url.href;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)

@@ -50,7 +50,7 @@ export async function beginLink(name: string) {
     expires_in: 600,
   };
 }
-const authorityQuery = `SELECT r.repository,r.target,i.installation,i.generation,a.access_level,a.expires_at,m.role,u.github_login FROM installed_repositories r
+const authorityQuery = `SELECT r.repository,r.target,coalesce(r.enrollment_epoch,r.generation) AS repository_epoch,r.rebound_at,i.installation,i.generation,a.access_level,a.expires_at,m.role,u.github_login FROM installed_repositories r
  JOIN app_installations i USING(tenant_id,installation,generation) JOIN repository_access a ON a.tenant_id=r.tenant_id AND a.repository=r.repository AND a.installation_generation=r.generation
  JOIN memberships m ON m.tenant_id=a.tenant_id AND m.user_id=a.user_id AND m.account_generation=a.account_generation JOIN users u ON u.id=a.user_id AND u.account_generation=a.account_generation
  WHERE r.tenant_id=$1 AND r.repository=$2 AND a.user_id=$3 AND a.account_generation=$4 AND i.state='active' AND a.expires_at>now() FOR SHARE OF r,i,a,m`;

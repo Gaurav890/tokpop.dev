@@ -171,6 +171,10 @@ export async function reviewAction(
       [tenant, repository, row.id, state, user.userId, cmd.reason, user.generation],
     );
     if (!changed.rowCount) reject(409, 'CASE_CLOSED');
+    await tx.query(
+      'UPDATE admission_subjects SET due_at=now() WHERE tenant_id=$1 AND ($2::text IS NULL OR repository=$2) AND active',
+      [tenant, repository],
+    );
     await tx.query('UPDATE policy_evaluations SET stale_at=now() WHERE tenant_id=$1 AND id=$2', [
       tenant,
       ctx.live,
@@ -212,7 +216,7 @@ export async function reviewAudit(user: GitHubSession, tenant: string, repositor
     if (!['owner', 'reviewer', 'editor'].includes(m.role)) reject(403, 'SCOPE');
     const result = await tx.query(
       `SELECT a.action,a.actor_id,a.resource_id,a.created_at FROM audit_events a WHERE a.tenant_id=$1 AND (
-      (a.action IN ('inventory.classified','repository.inspected','artifact.observed') AND a.resource_id=$2) OR
+      (a.action IN ('inventory.classified','repository.inspected','artifact.observed','admission.staged','admission.canaries_verified') AND a.resource_id=$2) OR
       (a.action LIKE 'review.%' AND EXISTS(SELECT 1 FROM review_cases c WHERE c.tenant_id=a.tenant_id AND c.repository=$2 AND c.id::text=a.resource_id)) OR
       (a.action='policy.drafted' AND EXISTS(SELECT 1 FROM policy_drafts d WHERE d.tenant_id=a.tenant_id AND d.scope='repo/'||$2 AND d.id::text=a.resource_id)) OR
       (a.action='policy.published' AND split_part(a.resource_id,'/',1)='repo' AND split_part(a.resource_id,'/',2)=$2))

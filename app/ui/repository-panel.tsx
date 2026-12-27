@@ -1,8 +1,12 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from './native-link';
+import { AdmissionPanel } from './admission-panel';
+import { BranchHistory } from './branch-history';
 type Inventory = { id: string; name: string; importer: string; version: string | null; source: string };
 type Data = {
+  admissionEnabled: boolean;
+  reconciliationEnabled: boolean;
   target: string;
   role: string;
   setup: null | {
@@ -75,7 +79,7 @@ export function RepositoryPanel({ tenant, repository }: { tenant: string; reposi
       {data && (
         <>
           <p>
-            Preview only · Target <strong>{data.target}</strong>
+            Target <strong>{data.target}</strong>
           </p>
           <div className="dec-actions">
             {data.role === 'owner' && (
@@ -87,6 +91,10 @@ export function RepositoryPanel({ tenant, repository }: { tenant: string; reposi
             <Link href={root + '/policies'}>Policy</Link>
             <Link href={root + '/audit'}>Audit</Link>
           </div>
+          {data.reconciliationEnabled && <BranchHistory endpoint={endpoint + '/reconciliation'} />}
+          {data.admissionEnabled && (
+            <AdmissionPanel endpoint={endpoint + '/admission'} owner={data.role === 'owner'} />
+          )}
           {s && (
             <>
               <section className="dec-card">

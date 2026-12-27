@@ -10,7 +10,15 @@ export function reject(status: number, code: string): never {
   throw new ServiceError(status, code);
 }
 export function staged(
-  flag: 'POLICY' | 'GITHUB_APP' | 'RUN_SHARE' | 'DECISIONS' | 'PREVIEW' | 'METER_RATES',
+  flag:
+    | 'POLICY'
+    | 'GITHUB_APP'
+    | 'RUN_SHARE'
+    | 'DECISIONS'
+    | 'PREVIEW'
+    | 'METER_RATES'
+    | 'ADMISSION'
+    | 'RECONCILE',
 ) {
   if (process.env['TOKPOP_' + flag] !== '1') reject(404, 'UNAVAILABLE');
 }

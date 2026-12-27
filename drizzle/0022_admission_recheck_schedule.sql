@@ -1,0 +1,1 @@
+ALTER TABLE "admission_subjects" ADD COLUMN "last_evaluated_at" timestamp with time zone;

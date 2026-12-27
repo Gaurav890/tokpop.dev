@@ -6,14 +6,14 @@ The Railway service serves the guest homepage, dashboard, card, built-in example
 
 ## Verified staging release
 
-GitHub staging, the protected Vercel frontend and the Railway application package were verified for fourth-delivery commit `f145c197c70bbc6b722290160a9022516fc2c440`. All four [CI jobs](https://github.com/Gaurav890/tokpop.dev/actions/runs/52087665281) passed.
+GitHub staging, the protected Vercel frontend and the Railway application package were verified for fifth-delivery commit `785032196995423b45a603a4260519d56d418f02`. All four [CI jobs](https://github.com/Gaurav890/tokpop.dev/actions/runs/52093469475) passed.
 
 | Service | Source | Deployment |
 | --- | --- | --- |
-| Vercel frontend | Git staging at `f145c19` | [Staging deployment](https://vercel.com/gaurav890s-projects/ai-native-profile/HrosdDb5P8E1GzsxWVFYGubP7Fxb) |
-| Railway API | Guarded staging package SHA-256 `23f5ba3ae1d12b4dbfd273937b39b9a1d40512175c482f71ff98643f4e54fe52` | [Staging deployment](https://railway.com/project/6ceec3b8-c332-45a3-8dae-8927f36bf799/service/f51fd3cc-1cb8-4e81-b053-7e87da2b9aea?environmentId=2d4303ec-2161-464e-9313-ab917f40bc71&id=34c01439-af12-4100-813c-6f68e3644ae2) |
+| Vercel frontend | Git staging at `7850321` | [Staging deployment](https://vercel.com/gaurav890s-projects/ai-native-profile/D2s1gcvWebVLoVzMhexnT9Nf3a8X) |
+| Railway API | Guarded staging package SHA-256 `d8f0ec7e6a199ea7abee13e26438d2f996b43336c8574ce85010263a79896112` | [Staging deployment](https://railway.com/project/6ceec3b8-c332-45a3-8dae-8927f36bf799/service/f51fd3cc-1cb8-4e81-b053-7e87da2b9aea?environmentId=2d4303ec-2161-464e-9313-ab917f40bc71&id=d5476087-2993-4632-aec9-bb68cc343b3d) |
 
-Railway reported revision `0011_scoped_link_capabilities`. Eleven HTTP checks passed, covering the guest surfaces, image, readiness and denied upload routes. The protected Vercel frontend returned database readiness through Railway. Anonymous requests went to team sign-in.
+Railway reported revision `0019_preview_tenant_policies`. Eleven HTTP checks passed, covering the guest surfaces, image, readiness and denied upload routes. The protected Vercel frontend returned database readiness through Railway. Anonymous requests went to team sign-in.
 
 ## Deploying to staging
 
@@ -27,7 +27,7 @@ node ops/staging/package.mjs "$stage_root/vercel" vercel
 
 From the Railway package directory, link the project’s `staging` environment and `staging-api` service. Select both explicitly in `railway up`. Set `TOKPOP_STAGE_ENVIRONMENT_ID` to the environment ID, `TOKPOP_STAGE_DATABASE_HOST` to the private database hostname and `DATABASE_URL` to the staging PostgreSQL service reference.
 
-The Vercel custom environment tracks the Git branch `staging`. The fourth delivery deployed through that connection. For a direct staging release, link the existing `gaurav890s-projects/ai-native-profile` project in the Vercel package directory and run `vercel deploy --target=staging`. Target-scoped variables point `BACKEND_URL` and `PUBLIC_APP_URL` to the paired staging services, set `NEXT_TELEMETRY_DISABLED=1`, and keep the App, policy and run-sharing gates disabled. [Vercel environments](https://vercel.com/docs/deployments/environments)
+The Vercel custom environment tracks the Git branch `staging`. The fifth delivery deployed through that connection. For a direct staging release, link the existing `gaurav890s-projects/ai-native-profile` project in the Vercel package directory and run `vercel deploy --target=staging`. Target-scoped variables point `BACKEND_URL` and `PUBLIC_APP_URL` to the paired staging services, set `NEXT_TELEMETRY_DISABLED=1`, and keep the App, policy and run-sharing gates disabled. [Vercel environments](https://vercel.com/docs/deployments/environments)
 
 ## GitHub installation rehearsal
 

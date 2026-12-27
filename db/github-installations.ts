@@ -98,7 +98,7 @@ export async function finishInstall(
     if (route.rows[0]?.tenant_id !== tenant) reject(404, 'UNAVAILABLE');
     const { rows } = await tx.query(
       `INSERT INTO app_installations(tenant_id,installation,app,generation,state) VALUES($1,$2,$3,1,'active')
-      ON CONFLICT(tenant_id,installation) DO UPDATE SET state='active',verified_at=now()
+      ON CONFLICT(tenant_id,installation) DO UPDATE SET state='active',verified_at=CASE WHEN app_installations.state='active' THEN app_installations.verified_at ELSE now() END
       WHERE app_installations.app=excluded.app AND app_installations.state<>'deleted' RETURNING generation`,
       [tenant, installation, appId],
     );

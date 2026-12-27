@@ -1421,3 +1421,584 @@ it('isolates approved tariff revisions, handles concurrent repeats, and retains 
     retired_at: expect.any(Date),
   });
 });
+
+async function stageAdmissionFixture() {
+  const [owner, reviewer] = await enrollPreview();
+  vi.stubEnv('TOKPOP_ADMISSION', '1');
+  const { admissionFixture, oid } = await import('./fixtures/admission-provider');
+  const { configureAdmission, workAdmission } = await import('./admission');
+  const { baseline } = await import('../packages/decision-contracts/src/policy');
+  const { canonicalJson } = await import('../packages/decision-contracts/src/shared');
+  const { hash } = await import('../lib/decision-catalog');
+  const { previewDiff, currentPull } = await import('../lib/preview-github');
+  const { enrollmentFixture: e } = await import('./fixtures/preview-provider');
+  const { activePolicy } = await import('./policy');
+  const f = admissionFixture(),
+    base = f.state.tip,
+    denied = f.commit(2, [base], ['denied-parser']),
+    allowed = f.commit(3, [base], ['approved-parser']);
+  const artifacts = [];
+  for (const head of [denied, allowed]) {
+    f.pull(7, head);
+    const change = await previewDiff(f.repo, e, (await currentPull(f.repo, e, 7))!);
+    artifacts.push(change.changes[0].after!.artifact);
+  }
+  await pool.query(
+    "INSERT INTO policy_versions(tenant_id,scope,rev,rules,digest,parent_digest,actor) VALUES('77','repo/90',1,$1,$2,$2,'editor')",
+    [
+      {
+        ...baseline,
+        deny_names: ['denied-parser'],
+        approvals: [
+          {
+            repository: '90',
+            target: 'staging',
+            importer: '.',
+            artifact: artifacts[1],
+            expires_at: new Date(Date.now() + 3600000).toISOString(),
+          },
+        ],
+      },
+      'a'.repeat(64),
+    ],
+  );
+  await pool.query("INSERT INTO policy_heads VALUES('77','repo/90',1)");
+  const policy = await getDatabase().transaction((tx) => activePolicy(tx, '77', '90'));
+  for (const artifact of artifacts)
+    await pool.query(
+      "INSERT INTO artifact_observations(tenant_id,repository,artifact_digest,facts,source_reference,expires_at,generation,policy_digest) VALUES('77','90',$1,$2,'verifier',now()+interval '1 hour',1,$3)",
+      [
+        hash(canonicalJson(artifact)),
+        { integrity: 'pass', mandatory: 'pass', security: 'pass', license: 'MIT' },
+        policy.digest,
+      ],
+    );
+  f.pull(7, denied);
+  const stage = () => configureAdmission(owner, '77', '90', { op: 'stage_admission' }, f.connect);
+  const poll = () => workAdmission('77', '90', f.connect);
+  const wake = () => pool.query('UPDATE admission_subjects SET due_at=now() WHERE active');
+  return { ...f, owner, reviewer, poll, wake, stage, denied, allowed, base, oid, e };
+}
+
+it('publishes App-sourced failing and corrected checks, reconciles an unknown write and verifies a current strict rule', async () => {
+  const f = await stageAdmissionFixture();
+  const { configureAdmission, admissionStatus } = await import('./admission');
+  await expect(
+    configureAdmission(f.reviewer, '77', '90', { op: 'stage_admission' }, f.connect),
+  ).rejects.toThrow('OWNER_REQUIRED');
+  await f.stage();
+  f.state.loseAck = true;
+  await expect(f.poll()).rejects.toThrow('PROVIDER_UNAVAILABLE');
+  expect(f.checks.size).toBe(1);
+  expect(await f.poll()).toMatchObject({ state: 'idle' });
+  await f.wake();
+  expect(await f.poll()).toMatchObject({ conclusion: 'failure', result: 'deny' });
+  const fail = (await pool.query('SELECT id FROM admission_runs')).rows[0].id;
+  f.pull(7, f.allowed);
+  await f.wake();
+  expect(await f.poll()).toMatchObject({ conclusion: 'success', result: 'allow' });
+  const pass = (await pool.query("SELECT id FROM admission_runs WHERE conclusion='success'")).rows[0].id;
+  const verify = { op: 'verify_admission', failure: fail, success: pass, blocked: true };
+  f.state.app = 99;
+  await expect(configureAdmission(f.owner, '77', '90', verify, f.connect)).rejects.toThrow('RULE_UNVERIFIED');
+  f.state.app = 8;
+  expect(await configureAdmission(f.owner, '77', '90', verify, f.connect)).toMatchObject({
+    verified: 'strict',
+    bypass: 'unknown',
+  });
+  expect((await admissionStatus(f.owner, '77', '90')).coverage).toBe('verified');
+  const writes = f.state.writes.length;
+  await f.wake();
+  await f.poll();
+  expect(f.state.writes).toHaveLength(writes);
+  expect((await pool.query('SELECT 1 FROM admission_runs')).rowCount).toBe(2);
+  expect(
+    f.state.writes.every(
+      (v) => v.name === 'Tokpop / admission' && !['neutral', 'skipped'].includes(String(v.conclusion)),
+    ),
+  ).toBe(true);
+  expect(JSON.stringify(f.state.writes)).not.toContain('denied-parser');
+  await pool.query("UPDATE admission_targets SET rule_checked_at=now()-interval '31 minutes'");
+  expect((await admissionStatus(f.owner, '77', '90')).coverage).toBe('stale');
+  f.state.ruleVisible = false;
+  await f.wake();
+  expect(await f.poll()).toMatchObject({ conclusion: 'success' });
+  expect((await admissionStatus(f.owner, '77', '90')).coverage).toBe('unverified');
+  vi.stubEnv('TOKPOP_ADMISSION', '0');
+  await expect(f.poll()).rejects.toThrow('UNAVAILABLE');
+});
+
+it('blocks a stale base, incompatible shared SHA and unreadable fork and never credits a verified no-op', async () => {
+  const f = await stageAdmissionFixture();
+  f.pull(7, f.allowed);
+  await f.stage();
+  const newer = f.commit(4, [f.base], []);
+  f.state.tip = newer;
+  expect(await f.poll()).toMatchObject({ conclusion: 'failure', issue: 'BASE_NOT_CURRENT' });
+  f.state.tip = f.base;
+  f.pull(8, f.allowed, 'another-target');
+  await f.wake();
+  expect(await f.poll()).toMatchObject({ conclusion: 'failure', issue: 'SHARED_HEAD_CONFLICT' });
+  f.pulls.delete(8);
+  f.state.hidden = f.allowed;
+  f.pulls.get(7)!.head.repo.id = 91;
+  await f.wake();
+  expect(await f.poll()).toMatchObject({ conclusion: 'failure' });
+  f.state.hidden = '';
+  const noop = f.commit(5, [f.base], []);
+  f.pull(7, noop);
+  await f.wake();
+  expect(await f.poll()).toMatchObject({ result: 'verified_noop', conclusion: 'success' });
+  expect(
+    (await pool.query('SELECT proof FROM admission_runs WHERE head_oid=$1', [noop])).rows[0].proof.decisions,
+  ).toEqual([]);
+});
+
+it('checks the combined group tree and each live member, rejects conflicting tuples and ignores a destroyed group on replay', async () => {
+  const f = await stageAdmissionFixture();
+  const { queueAdmission } = await import('./admission');
+  f.pull(7, f.allowed);
+  const second = f.commit(4, [f.base], []);
+  f.pull(8, second);
+  f.state.queue = true;
+  await f.stage();
+  await f.poll();
+  await f.poll();
+  const mid = f.commit(5, [f.base, f.allowed], ['approved-parser']);
+  const group = async (n: number, names: string[]) => {
+    const head = f.commit(n, [mid, second], names),
+      ref = 'refs/heads/gh-readonly-queue/staging/pr-8-' + head;
+    f.refs.set(ref, head);
+    f.state.queueRows = [
+      {
+        baseCommit: { oid: f.base },
+        headCommit: { oid: mid },
+        pullRequest: { number: 7, headRefOid: f.allowed, baseRefName: 'staging' },
+      },
+      {
+        baseCommit: { oid: mid },
+        headCommit: { oid: head },
+        pullRequest: { number: 8, headRefOid: second, baseRefName: 'staging' },
+      },
+    ];
+    const s = { kind: 'group' as const, head, base: f.base, ref };
+    await getDatabase().transaction((tx) => queueAdmission(tx, '77', '90', 1, s));
+    return s;
+  };
+  const broken = await group(6, []);
+  expect(await f.poll()).toMatchObject({ conclusion: 'failure', issue: 'GROUP_TUPLE_MISMATCH' });
+  const good = await group(7, ['approved-parser']);
+  expect(await f.poll()).toMatchObject({ conclusion: 'success', result: 'allow' });
+  expect(
+    (
+      await pool.query('SELECT proof FROM admission_runs WHERE head_oid=$1', [good.head])
+    ).rows[0].proof.members.map((p: { number: number }) => p.number),
+  ).toEqual([7, 8]);
+  await getDatabase().transaction(async (tx) => {
+    await queueAdmission(tx, '77', '90', 1, broken, true);
+    await queueAdmission(tx, '77', '90', 1, broken);
+  });
+  expect(await f.poll()).toMatchObject({ state: 'idle' });
+  const receipts = (await pool.query("SELECT id,head_oid FROM admission_runs WHERE subject->>'kind'='group'"))
+    .rows;
+  const { configureAdmission } = await import('./admission');
+  expect(
+    await configureAdmission(
+      f.owner,
+      '77',
+      '90',
+      {
+        op: 'verify_admission',
+        blocked: true,
+        failure: receipts.find((r) => r.head_oid === broken.head)!.id,
+        success: receipts.find((r) => r.head_oid === good.head)!.id,
+      },
+      f.connect,
+    ),
+  ).toMatchObject({ verified: 'queue' });
+  f.state.queueRows = [];
+  await getDatabase().transaction((tx) => queueAdmission(tx, '77', '90', 1, good));
+  expect(await f.poll()).toMatchObject({ conclusion: 'failure', issue: 'GROUP_MEMBERS_UNVERIFIED' });
+});
+
+type AdmissionFixture = Awaited<ReturnType<typeof stageAdmissionFixture>>;
+async function closeFixturePull(f: AdmissionFixture, number: number, merged: string, commits = [merged]) {
+  const mergedAt = (
+    await pool.query("SELECT clock_timestamp()+interval '1 millisecond' AS at")
+  ).rows[0].at.toISOString();
+  Object.assign(f.pulls.get(number)!, {
+    state: 'closed',
+    merged: true,
+    merge_commit_sha: merged,
+    merged_at: mergedAt,
+  });
+  for (const c of commits) f.associated.set(c, [...new Set([...(f.associated.get(c) ?? []), number])]);
+}
+async function startReconciliation(f: AdmissionFixture) {
+  vi.stubEnv('TOKPOP_RECONCILE', '1');
+  const { reconcileBranch, reconciliationStatus } = await import('./reconciliation');
+  const tick = () => reconcileBranch('77', '90', f.connect, true),
+    status = () => reconciliationStatus(f.owner, '77', '90');
+  expect(await tick()).toMatchObject({ state: 'current', head: f.base });
+  return { tick, status };
+}
+async function deliverFixture(event: string, body: object, guid: string = randomUUID()) {
+  const { sign } = await import('@octokit/webhooks-methods'),
+    { receiveGithub } = await import('./github-inbox');
+  vi.stubEnv('TOKPOP_APP_WEBHOOK_SECRET', 'fixture-hook');
+  const raw = JSON.stringify({
+    installation: { id: 42 },
+    repository: { id: 90, owner: { id: 77 } },
+    ...body,
+  });
+  return receiveGithub(raw, await sign('fixture-hook', raw), event, guid);
+}
+it('recovers a missed push and open PR, coalesces a rebase, and deduplicates delayed signed delivery', async () => {
+  const f = await stageAdmissionFixture();
+  f.pull(7, f.allowed);
+  await f.stage();
+  expect(await f.poll()).toMatchObject({ conclusion: 'success' });
+  const { tick, status } = await startReconciliation(f);
+  const intermediate = f.commit(10, [f.base], []),
+    landed = f.commit(11, [intermediate], ['approved-parser']);
+  await closeFixturePull(f, 7, landed, [intermediate, landed]);
+  f.state.tip = landed;
+  f.pull(8, f.commit(12, [landed], ['approved-parser']));
+  expect(await tick()).toMatchObject({ head: landed });
+  const view = await status();
+  expect(view).toMatchObject({
+    coverage: 'current',
+    cursor: { cursor_oid: landed, inventory: { items: [{ name: 'approved-parser' }] } },
+    landings: [
+      {
+        landed_oid: landed,
+        before_oid: f.base,
+        outcome: 'admitted',
+        record: { decisions: [null], admission: expect.any(String) },
+      },
+    ],
+    alerts: [],
+  });
+  expect((await pool.query('SELECT pr,preview_pending FROM branch_open_heads')).rows).toEqual([
+    { pr: 8, preview_pending: true },
+  ]);
+  const { workPreview } = await import('./repository-preview');
+  expect(await workPreview('77', '90', f.connect)).toMatchObject({ pulls: 1 });
+  expect(await workPreview('77', '90', f.connect)).toMatchObject({ state: 'idle' });
+  const writes = f.checks.size;
+  const id = randomUUID(),
+    push = { ref: 'refs/heads/staging', before: f.base, after: landed };
+  expect(await deliverFixture('push', push, id)).toEqual({ status: 'accepted' });
+  expect(await deliverFixture('push', push, id)).toEqual({ status: 'duplicate' });
+  await Promise.all([tick(), tick()]);
+  await tick();
+  expect((await status()).landings).toHaveLength(1);
+  expect((await pool.query("SELECT 1 FROM github_outbox WHERE lane='reconcile'")).rowCount).toBe(0);
+  expect(f.checks.size).toBe(writes);
+  const { reconciliationStatus } = await import('./reconciliation');
+  await expect(reconciliationStatus(f.owner, '78', '90')).rejects.toThrow('INACCESSIBLE');
+  vi.stubEnv('TOKPOP_RECONCILE', '0');
+  await expect(tick()).rejects.toThrow('UNAVAILABLE');
+});
+
+it('retains inventory for a direct push, rejects a mismatched squash, and opens a new epoch after a force push', async () => {
+  const f = await stageAdmissionFixture();
+  f.pull(7, f.allowed);
+  await f.stage();
+  await f.poll();
+  const { tick, status } = await startReconciliation(f);
+  const wrong = f.commit(20, [f.base], ['different-parser']);
+  await closeFixturePull(f, 7, wrong);
+  f.state.tip = wrong;
+  await tick();
+  expect((await status()).landings[0]).toMatchObject({
+    outcome: 'unverified',
+    record: { reason: 'NO_MATCHING_ADMISSION', decisions: [] },
+  });
+  f.state.tip = f.commit(21, [wrong], ['direct-parser']);
+  await tick();
+  expect(await status()).toMatchObject({
+    coverage: 'partial',
+    cursor: { inventory: { items: [{ name: 'direct-parser' }] } },
+  });
+  expect((await status()).alerts.some((a) => a.reason === 'UNVERIFIED_PUSH')).toBe(true);
+  f.state.tip = f.commit(25, [], ['replacement']);
+  await tick();
+  expect(await status()).toMatchObject({
+    coverage: 'partial',
+    cursor: { epoch: 2, inventory: { items: [{ name: 'replacement' }] } },
+    landings: [],
+    alerts: [{ reason: 'NON_FAST_FORWARD' }],
+  });
+  expect((await pool.query('SELECT count(*)::int AS n FROM landed_changes WHERE epoch=1')).rows[0].n).toBe(2);
+  const inaccessible = f.commit(26, [f.state.tip], ['replacement']);
+  f.state.hidden = inaccessible;
+  f.state.tip = inaccessible;
+  await tick();
+  expect(await status()).toMatchObject({
+    cursor: {
+      epoch: 3,
+      inventory: { issues: ['INCOMPLETE_TREE'], last_complete: { items: [{ name: 'replacement' }] } },
+    },
+    alerts: [{ reason: 'HISTORY_UNAVAILABLE' }],
+  });
+  f.state.hidden = '';
+  await tick();
+  expect(await status()).toMatchObject({
+    cursor: { epoch: 3, inventory: { issues: [], items: [{ name: 'replacement' }] } },
+    coverage: 'partial',
+  });
+});
+
+it('resumes a long first-parent walk with a bounded batch and progresses independently of open-PR inventory', async () => {
+  const f = await stageAdmissionFixture();
+  await f.stage();
+  const { tick, status } = await startReconciliation(f);
+  for (let i = 30; i < 66; i++) f.state.tip = f.commit(i, [f.state.tip], []);
+  f.state.openVisible = false;
+  await tick();
+  expect(await status()).toMatchObject({ cursor: { cursor_oid: f.base, phase: 'walk' }, landings: [] });
+  const first = (await pool.query('SELECT count(*)::int AS n FROM branch_path')).rows[0].n;
+  expect(first).toBe(16);
+  for (let i = 0; i < 6; i++) await tick();
+  const history = await status();
+  expect(history).toMatchObject({ cursor: { cursor_oid: f.state.tip, phase: 'idle' } });
+  expect(history.alerts.some((a) => a.reason === 'OPEN_HEAD_INVENTORY_UNAVAILABLE')).toBe(true);
+  expect(history.landings).toHaveLength(36);
+  expect(new Set(history.landings.map((l) => l.landed_oid)).size).toBe(36);
+  expect((await pool.query('SELECT 1 FROM branch_path')).rowCount).toBe(0);
+  expect((await pool.query('SELECT pr FROM branch_open_heads')).rows).toEqual([{ pr: 7 }]);
+});
+
+it('recovers original webhook identities with isolated pagination, deduplication and bounded retries', async () => {
+  const f = await stageAdmissionFixture();
+  await f.stage();
+  const { status } = await startReconciliation(f);
+  const { recoverDeliveries } = await import('./delivery-recovery');
+  const guids = Array.from({ length: 7 }, () => randomUUID());
+  const rows = guids.map((guid, i) => ({
+    id: 101 + i,
+    guid,
+    repository_id: 90,
+    installation_id: 42,
+    event: 'push',
+    delivered_at: new Date().toISOString(),
+  }));
+  const sent: string[] = [],
+    cursors: (string | null)[] = [];
+  const api = {
+    async list(c: string | null) {
+      cursors.push(c);
+      return c
+        ? { rows: [], next: null }
+        : {
+            rows: [
+              { ...rows[0], repository_id: 99, id: 200 },
+              { ...rows[0], installation_id: 99, id: 201 },
+              { ...rows[0], event: 'issues', id: 202 },
+              { ...rows[0], delivered_at: '2000-01-01T00:00:00Z', id: 203 },
+              ...rows,
+              rows[0],
+            ],
+            next: 'next-page',
+          };
+    },
+    async redeliver(id: string) {
+      sent.push(id);
+    },
+  };
+  const repair = () => recoverDeliveries('77', '90', async () => api, true);
+  expect(await repair()).toMatchObject({ requested: 5 });
+  expect(await repair()).toMatchObject({ requested: 2 });
+  expect(await repair()).toMatchObject({ state: 'scanned', requested: 0 });
+  expect(cursors).toEqual([null, null, 'next-page']);
+  expect(sent).toEqual(rows.map((r) => String(r.id)));
+  const push = { ref: 'refs/heads/staging', before: f.base, after: f.base };
+  await deliverFixture('push', push, guids[0]);
+  for (let i = 0; i < 5; i++) {
+    await pool.query("UPDATE delivery_repairs SET requested_at=now()-interval '1 hour'");
+    await repair();
+  }
+  const repairs = (await status()).repairs!;
+  expect(repairs).toHaveLength(6);
+  expect(repairs.every((r) => r.attempts === 3)).toBe(true);
+  expect(sent.filter((id) => id === '101')).toHaveLength(1);
+  expect(sent.filter((id) => id === '102')).toHaveLength(3);
+  await pool.query("UPDATE app_installations SET state='suspended'");
+  await expect(repair()).rejects.toThrow('INSTALLATION_INACTIVE');
+});
+
+it('reconstructs a checked queue chain as one landing and keeps deferred destroy events terminal', async () => {
+  const f = await stageAdmissionFixture();
+  f.pull(7, f.allowed);
+  const other = f.commit(70, [f.base], []);
+  f.pull(8, other);
+  await f.stage();
+  await f.poll();
+  await f.poll();
+  const { tick, status } = await startReconciliation(f);
+  const mid = f.commit(71, [f.base, f.allowed], ['approved-parser']),
+    head = f.commit(72, [mid, other], ['approved-parser']);
+  const ref = 'refs/heads/gh-readonly-queue/staging/pr-8-' + head;
+  f.refs.set(ref, head);
+  f.state.queueRows = [
+    {
+      baseCommit: { oid: f.base },
+      headCommit: { oid: mid },
+      pullRequest: { number: 7, headRefOid: f.allowed, baseRefName: 'staging' },
+    },
+    {
+      baseCommit: { oid: mid },
+      headCommit: { oid: head },
+      pullRequest: { number: 8, headRefOid: other, baseRefName: 'staging' },
+    },
+  ];
+  const body = {
+    merge_group: { base_ref: 'refs/heads/staging', base_sha: f.base, head_ref: ref, head_sha: head },
+  };
+  await deliverFixture('merge_group', { action: 'checks_requested', ...body });
+  // Open-head recovery may have queued the individual PRs as well.
+  for (let i = 0; i < 3; i++) await f.poll();
+  expect((await pool.query('SELECT conclusion FROM admission_runs WHERE head_oid=$1', [head])).rows).toEqual([
+    { conclusion: 'success' },
+  ]);
+  await closeFixturePull(f, 7, mid);
+  await closeFixturePull(f, 8, head);
+  f.state.tip = head;
+  await tick();
+  await tick();
+  expect(await status()).toMatchObject({
+    landings: [
+      {
+        landed_oid: head,
+        before_oid: f.base,
+        outcome: 'admitted',
+        record: {
+          prs: [
+            { number: 7, head: f.allowed },
+            { number: 8, head: other },
+          ],
+        },
+      },
+    ],
+    alerts: [],
+  });
+  await deliverFixture('merge_group', { action: 'destroyed', ...body });
+  await deliverFixture('merge_group', { action: 'checks_requested', ...body });
+  expect(
+    (await pool.query('SELECT active FROM admission_subjects WHERE subject_key=$1', ['group/' + head])).rows,
+  ).toEqual([{ active: false }]);
+});
+
+it('links a squash only to proof preceding the trusted merge time and suppresses ambiguous attribution', async () => {
+  const f = await stageAdmissionFixture();
+  f.pull(7, f.allowed);
+  await f.stage();
+  await f.poll();
+  const { tick, status } = await startReconciliation(f);
+  const squash = f.commit(80, [f.base], ['approved-parser']);
+  await closeFixturePull(f, 7, squash);
+  f.state.tip = squash;
+  await tick();
+  expect((await status()).landings[0]).toMatchObject({
+    outcome: 'admitted',
+    record: { admission: expect.any(String) },
+  });
+  const p8 = f.commit(81, [squash], ['approved-parser']);
+  f.pull(8, p8);
+  await tick();
+  await f.poll();
+  await f.poll();
+  const merged = f.commit(82, [squash], ['approved-parser']);
+  await closeFixturePull(f, 8, merged);
+  f.pulls.get(8)!.merged_at = '2000-01-01T00:00:00Z';
+  f.state.tip = merged;
+  await tick();
+  expect((await status()).landings.find((r) => r.landed_oid === merged)).toMatchObject({
+    outcome: 'unverified',
+    record: { reason: 'NO_MATCHING_ADMISSION', decisions: [] },
+  });
+  const ambiguous = f.commit(83, [merged], ['parser']);
+  f.pull(9, ambiguous);
+  f.pull(10, ambiguous);
+  await closeFixturePull(f, 9, ambiguous);
+  await closeFixturePull(f, 10, squash, [ambiguous]);
+  f.state.tip = ambiguous;
+  await tick();
+  expect((await status()).landings.find((r) => r.landed_oid === ambiguous)).toMatchObject({
+    outcome: 'unverified',
+    record: { reason: 'AMBIGUOUS_LINEAGE', decisions: [] },
+  });
+});
+
+it('wakes staged checks for signed rule changes only within the active installation', async () => {
+  const f = await stageAdmissionFixture();
+  await f.stage();
+  await f.poll();
+  const { admissionStatus } = await import('./admission');
+  await expect(
+    deliverFixture('repository_ruleset', { action: 'edited', repository: null, organization: { id: 78 } }),
+  ).rejects.toThrow('UNAVAILABLE');
+  expect(
+    await deliverFixture('repository_ruleset', {
+      action: 'edited',
+      repository: null,
+      organization: { id: 77 },
+    }),
+  ).toEqual({ status: 'accepted' });
+  expect(await admissionStatus(f.owner, '77', '90')).toMatchObject({ pending: 1, coverage: 'stale' });
+  await f.poll();
+  expect(await deliverFixture('branch_protection_rule', { action: 'created' })).toEqual({
+    status: 'accepted',
+  });
+  expect(await admissionStatus(f.owner, '77', '90')).toMatchObject({ pending: 1 });
+});
+
+it('requires fresh staging after a target change or reinstall and keeps prior history private to its enrollment', async () => {
+  const f = await stageAdmissionFixture();
+  await f.stage();
+  await f.poll();
+  const { tick, status } = await startReconciliation(f);
+  f.state.tip = f.commit(95, [f.base], ['initial-parser']);
+  await tick();
+  const { startInstall, finishInstall } = await import('./github-installations');
+  const { admissionStatus } = await import('./admission');
+  const githubUser = (await pool.query('SELECT github_id FROM users WHERE id=$1', [f.owner.userId])).rows[0]
+    .github_id;
+  async function reconnect(target: string, installation: string) {
+    const url = await startInstall(f.owner, '77', '90', target);
+    return finishInstall(
+      f.owner,
+      new URL(url).searchParams.get('state')!,
+      installation,
+      'fixture',
+      async () => ({ owner: '77', app: '8', installation, repository: '90', githubUser }),
+    );
+  }
+  const original = (await pool.query('SELECT verified_at::text AS verified FROM app_installations')).rows[0]
+    .verified;
+  await reconnect('staging', '42');
+  expect(
+    (await pool.query('SELECT verified_at::text AS verified FROM app_installations')).rows[0].verified,
+  ).toBe(original);
+  expect((await status()).landings).toHaveLength(1);
+  await reconnect('new-target', '42');
+  await reconnect('staging', '42');
+  expect(await admissionStatus(f.owner, '77', '90')).toMatchObject({ staged: false, runs: [] });
+  expect(await status()).toMatchObject({ coverage: 'pending', landings: [] });
+  await tick();
+  expect(await status()).toMatchObject({
+    coverage: 'current',
+    landings: [],
+    cursor: { cursor_oid: f.state.tip },
+  });
+  expect(await f.poll()).toMatchObject({ state: 'idle' });
+  await f.stage();
+  await deliverFixture('installation', { action: 'deleted' });
+  await reconnect('staging', '43');
+  expect(await admissionStatus(f.owner, '77', '90')).toMatchObject({ staged: false, runs: [] });
+  expect(await status()).toMatchObject({ coverage: 'pending', landings: [] });
+  expect(
+    (await pool.query('SELECT enrollment_epoch,generation FROM installed_repositories')).rows[0],
+  ).toEqual({ enrollment_epoch: 4, generation: 1 });
+});

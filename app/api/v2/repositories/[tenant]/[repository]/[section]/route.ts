@@ -2,6 +2,8 @@ import { currentGitHubUser } from '@/lib/auth';
 import { failure, reply, staged, reject, jsonBody, sameOrigin } from '@/lib/staged-api';
 import { reviewAction, reviewWorkspace, reviewAudit } from '@/db/review-cases';
 import { getDatabase } from '@/db/client';
+import { reconciliationStatus } from '@/db/reconciliation';
+import { configureAdmission, admissionStatus } from '@/db/admission';
 import { member } from '@/db/repository-setup';
 import { activePolicy } from '@/db/policy';
 import { baseline } from '@/packages/decision-contracts/src/policy';
@@ -10,11 +12,21 @@ async function route(req: Request, ctx: Route) {
   try {
     staged('PREVIEW');
     staged('GITHUB_APP');
-    staged('POLICY');
+    const { tenant, repository, section } = await ctx.params;
+    if (section === 'admission') staged('ADMISSION');
+    if (section === 'reconciliation') staged('RECONCILE');
     if (req.method === 'POST') sameOrigin(req);
     const u = await currentGitHubUser();
     if (!u) reject(401, 'UNAUTHENTICATED');
-    const { tenant, repository, section } = await ctx.params;
+    if (section === 'reconciliation' && req.method === 'GET')
+      return reply(await reconciliationStatus(u, tenant, repository));
+    if (section === 'admission')
+      return reply(
+        req.method === 'GET'
+          ? await admissionStatus(u, tenant, repository)
+          : await configureAdmission(u, tenant, repository, await jsonBody(req, 2048)),
+      );
+    staged('POLICY');
     if (section === 'reviews')
       return reply(
         req.method === 'GET'

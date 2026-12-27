@@ -1,5 +1,5 @@
 import { createAppAuth } from '@octokit/auth-app';
-import { permissions } from '../packages/github-app/registration.mjs';
+import { requestedPermissions } from '../packages/github-app/registration.mjs';
 import { reject } from './staged-api';
 
 export function providerId(value: unknown): string {
@@ -38,10 +38,12 @@ async function api(path: string, token: string, update?: { method: 'POST' | 'PAT
       Accept: 'application/vnd.github+json',
       'X-GitHub-Api-Version': '2022-11-28',
     },
-  });
-  if (!response.ok)
-    reject(response.status === 403 || response.status === 404 ? 403 : 503, 'INSTALLATION_UNVERIFIED');
-  return response.json();
+  }).catch(() => reject(503, 'PROVIDER_UNAVAILABLE'));
+  if (!response.ok) {
+    if (response.status === 403 || response.status === 404) reject(403, 'INSTALLATION_UNVERIFIED');
+    reject(503, 'PROVIDER_UNAVAILABLE');
+  }
+  return response.json().catch(() => reject(503, 'PROVIDER_UNAVAILABLE'));
 }
 export async function verifyInstallation(
   code: string,
@@ -56,6 +58,10 @@ export async function verifyInstallation(
   const auth = createAppAuth({ appId, privateKey, clientId, clientSecret });
   const jwt = await auth({ type: 'app' });
   const info = await api('/app/installations/' + providerId(installation), jwt.token);
+  const requested = requestedPermissions(
+    process.env.TOKPOP_MERGE_QUEUE === '1',
+    process.env.TOKPOP_RULE_EVENTS === '1',
+  );
   if (
     providerId(info.id) !== installation ||
     providerId(info.app_id) !== appId ||
@@ -63,8 +69,8 @@ export async function verifyInstallation(
     info.suspended_at !== null ||
     info.repository_selection !== 'selected' ||
     !info.permissions ||
-    Object.keys(info.permissions).length !== Object.keys(permissions).length ||
-    !Object.entries(permissions).every(([k, v]) => info.permissions[k] === v)
+    Object.keys(info.permissions).length !== Object.keys(requested).length ||
+    !Object.entries(requested).every(([k, v]) => info.permissions[k] === v)
   )
     reject(403, 'INSTALLATION_UNVERIFIED');
   const user = await auth({
@@ -100,7 +106,7 @@ export async function verifyInstallation(
   };
 }
 
-async function scopedRepository(installation: string, repository: string, checks: boolean) {
+async function scopedRepository(installation: string, repository: string, checks: boolean, queue = false) {
   const { appId } = appSettings(),
     privateKey = process.env.TOKPOP_APP_PRIVATE_KEY;
   if (!privateKey) reject(503, 'APP_CONFIGURATION');
@@ -113,6 +119,7 @@ async function scopedRepository(installation: string, repository: string, checks
       metadata: 'read',
       pull_requests: 'read',
       ...(checks && { checks: 'write' as const }),
+      ...(queue && { merge_queues: 'read' as const }),
     },
   });
   const repo = await api('/repositories/' + repository, grant.token);
@@ -123,7 +130,30 @@ async function scopedRepository(installation: string, repository: string, checks
     defaultBranch: typeof repo.default_branch === 'string' ? (repo.default_branch as string) : undefined,
     owner: providerId(repo.owner.id),
     read: (path: string) => api('/repos/' + repo.full_name + path, grant.token),
-    setPreview: (id: string | null, body: Record<string, unknown>) =>
+    ...(queue && {
+      async queueEntries(branch: string) {
+        const [owner, name] = repo.full_name.split('/');
+        const result = await api('/graphql', grant.token, {
+          method: 'POST',
+          body: {
+            query:
+              'query($owner:String!,$name:String!,$branch:String!){repository(owner:$owner,name:$name){databaseId mergeQueue(branch:$branch){entries(first:100){pageInfo{hasNextPage} nodes{baseCommit{oid} headCommit{oid} pullRequest{number headRefOid baseRefName}}}}}}',
+            variables: { owner, name, branch },
+          },
+        });
+        const remote = result.data?.repository,
+          entries = remote?.mergeQueue?.entries;
+        if (
+          result.errors ||
+          String(remote?.databaseId) !== repository ||
+          entries?.pageInfo?.hasNextPage !== false ||
+          !Array.isArray(entries.nodes)
+        )
+          reject(422, 'GROUP_MEMBERS_UNVERIFIED');
+        return entries.nodes;
+      },
+    }),
+    writeCheck: (id: string | null, body: Record<string, unknown>) =>
       api('/repos/' + repo.full_name + '/check-runs' + (id ? '/' + providerId(id) : ''), grant.token, {
         method: id ? 'PATCH' : 'POST',
         body,
@@ -137,3 +167,6 @@ export async function decisionRepository(installation: string, repository: strin
 }
 export const previewRepository = (installation: string, repository: string) =>
   scopedRepository(installation, repository, true);
+
+export const admissionRepository = (installation: string, repository: string) =>
+  scopedRepository(installation, repository, true, process.env.TOKPOP_MERGE_QUEUE === '1');

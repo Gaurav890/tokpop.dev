@@ -39,7 +39,15 @@ export function requireStaging(env) {
     new URL(env.DATABASE_URL).hostname !== env.TOKPOP_STAGE_DATABASE_HOST ||
     ['BACKEND_URL', 'STRIPE_SECRET_KEY'].some((k) => env[k]) ||
     env.TOKPOP_RUN_SHARE === '1' ||
-    (!fixture && ['TOKPOP_POLICY', 'TOKPOP_PREVIEW'].some((k) => env[k] === '1')) ||
+    (!fixture &&
+      [
+        'TOKPOP_POLICY',
+        'TOKPOP_PREVIEW',
+        'TOKPOP_ADMISSION',
+        'TOKPOP_MERGE_QUEUE',
+        'TOKPOP_RULE_EVENTS',
+        'TOKPOP_RECONCILE',
+      ].some((k) => env[k] === '1')) ||
     (!fixture && providerSecrets.some((k) => env[k]))
   )
     throw Error('Invalid synthetic staging configuration.');
@@ -94,6 +102,9 @@ export function decisionStagingRequest(method, path, env, fixture) {
     return 'fixture';
   if (env.TOKPOP_PREVIEW !== '1') return null;
   const repo = '/api/v2/repositories/' + fixture.organization + '/' + fixture.repository;
+  if (env.TOKPOP_RECONCILE === '1' && path === repo + '/reconciliation' && method === 'GET') return 'fixture';
+  if (env.TOKPOP_ADMISSION === '1' && path === repo + '/admission' && ['POST', 'GET'].includes(method))
+    return 'fixture';
   if (path === repo && ['GET', 'POST'].includes(method)) return 'fixture';
   if (
     env.TOKPOP_POLICY === '1' &&

@@ -94,3 +94,21 @@ it('allows public comparisons separately and confines private rehearsal actions 
   ])
     expect(check('POST', route, env, fixture)).toBeNull();
 });
+
+it('requires the selected rehearsal gates for each private admission and history endpoint', async () => {
+  const { decisionStagingRequest: check } = await import('../ops/staging/server.mjs');
+  const f = { organization: '77', repository: '90', owner: '17' },
+    base = '/api/v2/repositories/77/90/';
+  const enabled = { TOKPOP_PREVIEW: '1', TOKPOP_ADMISSION: '1', TOKPOP_RECONCILE: '1' };
+  expect(check('POST', base + 'admission', enabled, f)).toBe('fixture');
+  expect(check('GET', base + 'reconciliation', enabled, f)).toBe('fixture');
+  for (const [method, path, env, fixture] of [
+    ['POST', base + 'reconciliation', enabled, f],
+    ['GET', base + 'admission', { ...enabled, TOKPOP_ADMISSION: '0' }, f],
+    ['GET', base + 'reconciliation', { ...enabled, TOKPOP_RECONCILE: '0' }, f],
+    ['POST', base + 'admission', enabled, null],
+    ['GET', base + 'admission', { ...enabled, TOKPOP_PREVIEW: '0' }, f],
+    ['POST', '/api/v2/repositories/77/91/admission', enabled, f],
+  ] as const)
+    expect(check(method, path, env, fixture)).toBeNull();
+});

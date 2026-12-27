@@ -141,6 +141,34 @@
       "when": 1798365820103,
       "tag": "0019_preview_tenant_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798366741759,
+      "tag": "0020_staged_admission",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798367206276,
+      "tag": "0021_protected_branch_reconciliation",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798367610697,
+      "tag": "0022_admission_recheck_schedule",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798368263295,
+      "tag": "0023_repository_enrollment_epochs",
+      "breakpoints": true
     }
   ]
 }

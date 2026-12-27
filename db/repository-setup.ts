@@ -51,6 +51,8 @@ export async function getSetup(user: GitHubSession, tenant: string, repository: 
       setup: setup ? { ...setup, fresh: ruleFresh(setup.checked_at) } : null,
       previews: preview.rows,
       mode: 'preview' as const,
+      admissionEnabled: process.env.TOKPOP_ADMISSION === '1',
+      reconciliationEnabled: process.env.TOKPOP_RECONCILE === '1',
     };
   });
 }

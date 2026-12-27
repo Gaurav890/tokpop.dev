@@ -13,6 +13,8 @@ export type Enrollment = {
   repository: string;
   installation: string;
   generation: number;
+  repositoryEpoch?: number;
+  reboundAt?: Date | null;
   target: string;
   app: string;
 };
@@ -28,7 +30,7 @@ export async function currentPull(
   if (repo.owner !== enroll.tenant || !Number.isSafeInteger(number) || number <= 0)
     reject(403, 'INVALID_SCOPE');
   const pr = await repo.read('/pulls/' + number);
-  if (pr.number !== number || providerId(pr.base?.repo?.id) !== enroll.repository)
+  if (!pr || pr.number !== number || providerId(pr.base?.repo?.id) !== enroll.repository)
     reject(409, 'INVALID_SCOPE');
   if (pr.state !== 'open' || pr.base.ref !== enroll.target) return null;
   const target = await repo.read('/branches/' + encodeURIComponent(enroll.target));
@@ -108,7 +110,7 @@ export async function publishNeutral(repo: PreviewRepo, scope: Enrollment, pr: P
   )
     return providerId(same[0].id);
   const id = same[0] ? providerId(same[0].id) : null;
-  const response = await repo.setPreview(id, {
+  const response = await repo.writeCheck(id, {
     name: previewName,
     ...(id ? {} : { head_sha: pr.head }),
     external_id: external,

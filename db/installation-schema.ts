@@ -73,6 +73,8 @@ export const installedRepositories = pgTable(
     installation: text('installation').notNull(),
     generation: integer('generation').notNull(),
     target: text('target').notNull(),
+    epoch: integer('enrollment_epoch'),
+    rebound: time('rebound_at'),
   },
   (t) => [
     primaryKey({ columns: [t.tenant, t.repo] }),
@@ -115,7 +117,10 @@ export const githubOutbox = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.tenant, t.delivery] }),
-    foreignKey({ columns: [t.tenant, t.delivery], foreignColumns: [githubInbox.tenant, githubInbox.delivery] }),
+    foreignKey({
+      columns: [t.tenant, t.delivery],
+      foreignColumns: [githubInbox.tenant, githubInbox.delivery],
+    }),
     index('github_outbox_available').on(t.lane, t.available),
     tenantPolicy(),
   ],

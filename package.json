@@ -26,6 +26,8 @@
     "test:postgres": "vitest run --config vitest.postgres.config.ts",
     "test:contracts": "vitest run packages/decision-contracts",
     "test:evidence": "vitest run packages/csv-evidence",
+    "reconcile:work": "tsx ops/reconcile-work.ts",
+    "admission:work": "tsx ops/preview-work.ts --admission",
     "preview:work": "tsx ops/preview-work.ts",
     "preview:observe": "tsx ops/preview-observe.ts"
   },

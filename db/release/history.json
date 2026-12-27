@@ -217,5 +217,49 @@
       "48ad766a70d45e359d17270e8df18d333d14dd920d38918efa459ee8b8ad4bc5",
       "8a3ca25cd051f686898f1d662cb5d0e0aa12219e356889c775a837cd67356cfa"
     ]
+  },
+  {
+    "tag": "0020_staged_admission",
+    "when": 1798366741759,
+    "hash": "7bb7bdaae5ed5630b0d10c0122f8ef4042b232c6b815ca65fc2b1ff15d7bfbf4",
+    "layouts": [
+      "60c97fd3d5463c911b61b206bdf970ccd22988319de5307e10bc04cba641a99e",
+      "b870d51f72f23b9aff64ffbbf6b95fc341a0632b2caa8060b17eebc3ec144a3d",
+      "9334bfc2310fbcfa183aabdc4397d228aa4b0ec0877d80f309ab067f5c230aa1",
+      "6bab85a9e0ca856070b02eaa687887582d993fc7742d91ad059e2e3c16ff7105"
+    ]
+  },
+  {
+    "tag": "0021_protected_branch_reconciliation",
+    "when": 1798367206276,
+    "hash": "e06bc8515110bae6343907ea604c7c7e94b2752ba01f1e1cdd27f35c32b7c09e",
+    "layouts": [
+      "1537b8f7b01fa15acc0c0e7c51c1c13d34f7872fbc19a9a52839ad3fd886ceab",
+      "2e59bb0db5e6cd2625c5afba46de0585ecc2df0306ec5abc40e29e6fbab6dc4b",
+      "65a82cbdd139745528eff6dd673e2ca01742ddff1a4277b7dc2af155a08694eb",
+      "6e980e3a69a98e99dd34459de3f3484d8e6af4ea53e2a002d6b650cb9271cd1e"
+    ]
+  },
+  {
+    "tag": "0022_admission_recheck_schedule",
+    "when": 1798367610697,
+    "hash": "41cea49ff11d03122634439767e749e39883f2edd2b81d13a2c08e1ecde9e69c",
+    "layouts": [
+      "175fec1f1cf01abd97ff2d812ce4c85e16c67f41550c1a66c8a8d4e6b6fb49a2",
+      "77d22222c1a738edefdc9ae80aa2b25295a11c30e2ccd30f462b121f4bf1c26e",
+      "1a0a6be0766981ca84cc95c42e5857e11ca4af90f39b1a6ef631f517a740b495",
+      "2b8d4520af7325d9256beeebd36453ad1e50e1f8fb85958db96b461087f1ca9c"
+    ]
+  },
+  {
+    "tag": "0023_repository_enrollment_epochs",
+    "when": 1798368263295,
+    "hash": "7904140c0b47bb7a050ffd25ac5a4840f8163f8f58b6a5a4c9b06cd7c3de3b6e",
+    "layouts": [
+      "d6e7f142dc73df9ffe02837c519c802b509c9d46c85764596dc27695fd6f3bfa",
+      "4b33cf2bff32df841ba8703b85a24c47e39cfef9228493949b6b3e3540ce5238",
+      "9cb2614a41f12756fa3c3d3aeafd93b0e13a18c331aba79080a02e6e43235cee",
+      "fac4addaacef9b64036b19e1ff1a3ed522e8ce2d22abaff8f0903b5a543c8dff"
+    ]
   }
 ]

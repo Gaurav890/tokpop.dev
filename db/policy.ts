@@ -245,6 +245,10 @@ export async function changePolicy(
       INSERT INTO policy_rechecks(tenant_id,evaluation,scope,rev) SELECT $1,id,$3,$4 FROM affected`,
       [tenant, cmd.repository, head.scope, rev],
     );
+    await tx.query(
+      'UPDATE admission_subjects SET due_at=now() WHERE tenant_id=$1 AND ($2::text IS NULL OR repository=$2) AND active',
+      [tenant, cmd.repository],
+    );
     await audit(tx, user, tenant, 'policy.published', head.scope + '/' + rev);
     return { revision: rev, pending_rechecks: rowCount };
   });

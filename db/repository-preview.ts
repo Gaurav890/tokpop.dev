@@ -27,11 +27,15 @@ export const observedFacts = policyInput.shape.items.element.pick({
   license: true,
   security: true,
 });
-export async function enrollment(tx: PoolClient, tenant: string, repository: string): Promise<Enrollment> {
+export async function enrollment(
+  tx: PoolClient,
+  tenant: string,
+  repository: string,
+): Promise<Enrollment & { repositoryEpoch: number }> {
   await context(tx, tenant);
   const row = (
     await tx.query(
-      `SELECT r.repository,r.target,i.installation,i.generation,i.app FROM installed_repositories r
+      `SELECT r.repository,r.target,coalesce(r.enrollment_epoch,r.generation) AS epoch,r.rebound_at,i.installation,i.generation,i.app FROM installed_repositories r
     JOIN app_installations i USING(tenant_id,installation,generation) WHERE r.tenant_id=$1 AND r.repository=$2 AND i.state='active' FOR SHARE OF i,r`,
       [tenant, repository],
     )
@@ -42,6 +46,8 @@ export async function enrollment(tx: PoolClient, tenant: string, repository: str
     repository,
     installation: row.installation,
     generation: row.generation,
+    repositoryEpoch: row.epoch,
+    reboundAt: row.rebound_at,
     target: row.target,
     app: row.app,
   };
@@ -66,9 +72,9 @@ export async function artifactWitness(
   const observed = (
     await tx.query(
       `SELECT artifact_digest,facts,source_reference,expires_at FROM artifact_observations
-    WHERE tenant_id=$1 AND repository=$2 AND artifact_digest=ANY($3::text[]) AND expires_at>clock_timestamp() AND generation=$4 AND policy_digest=$5
+    WHERE tenant_id=$1 AND repository=$2 AND artifact_digest=ANY($3::text[]) AND expires_at>clock_timestamp() AND generation=$4 AND policy_digest=$5 AND ($6::timestamptz IS NULL OR observed_at>=$6)
     ORDER BY artifact_digest FOR SHARE`,
-      [e.tenant, e.repository, digests, e.generation, policyDigest],
+      [e.tenant, e.repository, digests, e.generation, policyDigest, e.reboundAt ?? null],
     )
   ).rows;
   // Include expirations and the witnesses for every exception in its scope fingerprint.
@@ -138,13 +144,7 @@ export async function previewInputs(tx: PoolClient, e: Enrollment, p: Pull, diff
   return { input, witness };
 }
 type Connect = (installation: string, repo: string) => Promise<PreviewRepo>;
-export async function evaluatePreview(
-  tx: PoolClient,
-  e: Enrollment,
-  repo: PreviewRepo,
-  p: Pull,
-  changes: Diff,
-) {
+export async function assessPull(tx: PoolClient, e: Enrollment, repo: PreviewRepo, p: Pull, changes: Diff) {
   const diff: Diff =
     changes.changes.length > 128 ? { status: 'incomplete', issues: ['CHANGE_LIMIT'], changes: [] } : changes;
   const { input, witness } = await previewInputs(tx, e, p, diff);
@@ -198,6 +198,32 @@ export async function evaluatePreview(
       ];
     }
   }
+  const decisions = items.map((item, i) => {
+    if (!item.reasons.includes('EXACT_MATCH')) return null;
+    const selection = simulation?.items[i].selection;
+    if (!selection) return null;
+    const matches = input.bindings.filter(
+      (b) =>
+        b.head_oid === p.head &&
+        canonicalJson(b.receipt.scope) === canonicalJson(selection.scope) &&
+        b.receipt.candidates.some(
+          (c) =>
+            c.artifact_id === b.receipt.selected_id &&
+            canonicalJson(c.artifact) === canonicalJson(item.artifact),
+        ),
+    );
+    return matches.length === 1 ? matches[0].receipt.decision_id : null;
+  });
+  return { diff, input, witness, simulation, outcome, decisions };
+}
+export async function evaluatePreview(
+  tx: PoolClient,
+  e: Enrollment,
+  repo: PreviewRepo,
+  p: Pull,
+  changes: Diff,
+) {
+  const { diff, input, witness, simulation, outcome } = await assessPull(tx, e, repo, p, changes);
   let check: string | null = null;
   try {
     // An inaccessible fork SHA may be retained privately but cannot receive a check.
@@ -290,7 +316,18 @@ export async function workPreview(tenant: string, repository: string, connect: C
           [tenant, repository],
         )
       ).rows[0];
-    if (!job && !binding && !stale) return { state: 'idle' };
+    const recovered =
+      !job &&
+      !binding &&
+      !stale &&
+      process.env.TOKPOP_RECONCILE === '1' &&
+      (
+        await tx.query(
+          'SELECT pr FROM branch_open_heads WHERE tenant_id=$1 AND repository=$2 AND generation=$3 AND preview_pending ORDER BY pr LIMIT 1 FOR UPDATE',
+          [tenant, repository, e.repositoryEpoch],
+        )
+      ).rows[0];
+    if (!job && !binding && !stale && !recovered) return { state: 'idle' };
     const ids: number[] = [];
     if (!job || job.generation === e.generation) {
       const repo = await connect(e.installation, e.repository);
@@ -309,11 +346,17 @@ export async function workPreview(tenant: string, repository: string, connect: C
             )
             .map((v) => Number(providerId(v.number))),
         );
-      } else ids.push(Number(providerId(job?.normalized.number ?? binding?.pr ?? stale.pr)));
+      } else ids.push(Number(providerId(job?.normalized.number ?? binding?.pr ?? stale?.pr ?? recovered.pr)));
       for (const number of new Set(ids)) {
         const p = await currentPull(repo, e, number);
-        if (p) await evaluatePreview(tx, e, repo, p, await previewDiff(repo, e, p));
-        else
+        if (p) {
+          await evaluatePreview(tx, e, repo, p, await previewDiff(repo, e, p));
+          if (process.env.TOKPOP_RECONCILE === '1')
+            await tx.query(
+              'UPDATE branch_open_heads SET preview_pending=false WHERE tenant_id=$1 AND repository=$2 AND generation=$3 AND pr=$4 AND head_oid=$5 AND base_oid=$6',
+              [tenant, repository, e.repositoryEpoch, p.number, p.head, p.base],
+            );
+        } else
           await tx.query(
             `UPDATE policy_evaluations SET state='closed' WHERE tenant_id=$1 AND state='open' AND id IN
           (SELECT id FROM repository_previews WHERE tenant_id=$1 AND repository=$2 AND pr=$3)`,

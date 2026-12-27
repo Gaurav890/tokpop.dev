@@ -278,6 +278,10 @@ export async function writeDecision(
           )
         ).rows[0].id;
       }
+      await tx.query(
+        'UPDATE admission_subjects SET due_at=now() WHERE tenant_id=$1 AND ($2::text IS NULL OR repository=$2) AND active',
+        [a.tenant, a.repository],
+      );
       response = { binding_id: bindingId, check_state: 'queued' };
     }
     await tx.query(

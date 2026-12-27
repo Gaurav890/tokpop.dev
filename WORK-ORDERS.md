@@ -136,14 +136,30 @@ The handoff stays outside the repository. New decision and metering code has no 
 | Browser | At 390px and 1280px, the resolver, passing and failing evidence, setup and original card rendered without horizontal scrolling. A synthetic owner opened an authorized repository, created, simulated and published a fixture policy, read its audit, and was denied another tenant's workspace. |
 | Distribution | The standalone CLI 0.1.1 tarball installed and ran offline outside the workspace. The installed binary captured two synthetic attempts and reproduced the pinned $0.66 estimate offline. An interrupted attempt retained partial coverage. [Distribution checksums](docs/admission/decision-client.md#verified-distribution) |
 
-The fifth delivery was validated locally with synthetic identities and provider fixtures. The hosted fourth delivery keeps the preview, billing and upload gates closed. Verification with a real non-production GitHub App installation and independent approval of the evidence corpus remain open. [Preview operations](docs/admission/repository-preview.md) · [Staging verification](docs/staging.md#verified-staging-release)
+The fifth delivery was committed as `7850321` and pushed to staging. All four CI jobs and eleven Railway smoke checks passed. The protected Vercel frontend returned database readiness, and Railway reached `0019_preview_tenant_policies`. Preview, billing and upload gates are closed. Verification with a real non-production GitHub App installation and independent approval of the evidence corpus remain open. [Preview operations](docs/admission/repository-preview.md) · [Staging verification](docs/staging.md#verified-staging-release)
+
+## Sixth delivery
+
+- [x] D20 implementation — A repository owner can stage the separate App-sourced admission context. Local canaries verified failure, correction, strict ancestry, group membership, combined tuple conflicts, shared heads and recovery after a lost write acknowledgement.
+- [x] D21 implementation — Local fixtures recovered a lost push and missing open PR, coalesced rebased and queued integrations, bounded native redelivery under the original identity, and retained inventory and owner notices for gaps.
+- [x] Enrollment isolation — Switching targets, switching back and reinstalling under a new App installation each require new staging and start an independent history. Reauthorizing the same active enrollment preserves its cursor and delivery recovery window.
+- [ ] Hosted App installation, strict-rule and queue canaries — Deferred by the owner. All D20 and D21 verification used local fixtures.
+
+### Sixth-delivery verification
+
+| Check | Result |
+| --- | --- |
+| Application and packages | 389 tests passed across 71 files. All 18 route tests passed in a separate run, including the CI discovery sentinel. |
+| Database | 42 integration tests passed on each of PostgreSQL 15 and 18. Fresh and historic layouts reached `0023_repository_enrollment_epochs`. The tests recovered a completely dropped push, deduplicated its later signed delivery, verified original-GUID repair limits and resumed a 36-commit history walk. |
+| Build and distribution | The frozen install, TypeScript check, Drizzle snapshot check, standalone CLI installation smoke test and Next.js release build passed. Lint reported zero errors and one existing navigation warning in the privacy settings form. |
+| Browser | At 390px and 1280px, a synthetic owner and reviewer opened the private check details and landed inventory. Owner-only canary controls, a direct-push notice, anonymous denial and cross-tenant denial were verified against the loopback build. |
+
+D20 and D21 are local changes. Hosted staging remains on the fifth delivery, with production deployment, billing activation and live telemetry disabled. [Admission and reconciliation operations](docs/admission/staged-admission.md)
 
 ## Remaining work
 
 | Order | Deliverable | Prerequisites |
 | --- | --- | --- |
-| D20 | Admission publisher, strict base and queues | D16, D19 |
-| D21 | Protected-branch reconciliation | D16 |
 | D22 | Coverage reporting and drilldown | D12, D21 |
 | D23 | Billing state, capacity and cancellation | D05, D18 |
 | D24 | Revocation, erasure and backup reconciliation | D19, D21, D23 |

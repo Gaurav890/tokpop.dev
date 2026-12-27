@@ -106,7 +106,7 @@ export function previewProvider() {
       if (path.includes('/check-runs?')) return { total_count: run ? 1 : 0, check_runs: run ? [run] : [] };
       throw Error('Unexpected provider read');
     },
-    async setPreview(id, body) {
+    async writeCheck(id, body) {
       state.writes.push(body);
       run = { ...run, ...body, id: Number(id ?? 22), app: { id: 8 } };
       if (state.ambiguous) {

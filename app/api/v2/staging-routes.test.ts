@@ -32,3 +32,22 @@ it('serves every new endpoint disabled before opening storage, exchanging a toke
     vi.unstubAllEnvs();
   }
 });
+
+it('keeps disabled repository workflows closed before session or storage access', async () => {
+  const { GET } = await import('./repositories/[tenant]/[repository]/[section]/route');
+  vi.stubEnv('TOKPOP_GITHUB_APP', '1');
+  vi.stubEnv('TOKPOP_PREVIEW', '1');
+  vi.stubEnv('TOKPOP_ADMISSION', '0');
+  vi.stubEnv('TOKPOP_RECONCILE', '0');
+  try {
+    for (const section of ['admission', 'reconciliation']) {
+      const r = await GET(new Request('https://fixture.invalid'), {
+        params: Promise.resolve({ tenant: '77', repository: '90', section }),
+      });
+      expect(r.status).toBe(404);
+      expect(r.headers.get('cache-control')).toContain('no-store');
+    }
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});

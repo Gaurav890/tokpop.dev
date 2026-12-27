@@ -11,7 +11,7 @@ pnpm preview:work ORGANIZATION_ID REPOSITORY_ID
 pnpm preview:work ORGANIZATION_ID REPOSITORY_ID --watch
 ```
 
-It reads pull metadata and pinned Git trees and blobs through the base installation. Missing fork objects, incomplete trees and mismatched blob IDs produce an incomplete result. A new binding schedules a check immediately. Expiry, policy changes and refreshed verifier evidence schedule re-evaluation. Open previews are revisited after fifteen minutes. The only GitHub write is a neutral `Tokpop / preview` check. Following an uncertain response, the worker reconciles the head, check source and external ID before another write. [Git trees](https://docs.github.com/en/rest/git/trees#get-a-tree) · [Check runs](https://docs.github.com/en/rest/checks/runs#create-a-check-run)
+It reads pull metadata and pinned Git trees and blobs through the base installation. Missing fork objects, incomplete trees and mismatched blob IDs produce an incomplete result. A new binding schedules a check immediately. Expiry, policy changes and refreshed verifier evidence schedule re-evaluation. Open previews are revisited after fifteen minutes. This worker publishes a neutral `Tokpop / preview` check. Following an uncertain response, the worker reconciles the head, check source and external ID before another write. [Git trees](https://docs.github.com/en/rest/git/trees#get-a-tree) · [Check runs](https://docs.github.com/en/rest/checks/runs#create-a-check-run)
 
 ## Verifier evidence
 
@@ -28,3 +28,5 @@ The `artifact.observation.v1` report includes the tenant, repository, installati
 With `TOKPOP_POLICY=1`, the policy editor can simulate a draft against up to 1,000 retained evaluations from the last thirty days. It reports the sample size and coverage. Publication requires the publisher's simulation of the current policy basis within fifteen minutes. A weaker policy also requires an independent publisher. Repository review cases apply to one eligible item on one PR head and base, with a reason and an expiry of at most 24 hours. The reviewer must be independent of the requester. Changed scope, evidence or policy triggers a fresh evaluation.
 
 The hosted installation rehearsal still needs a non-production organization, fixture repository and test administrator. [Staging rehearsal](../staging.md#github-installation-rehearsal)
+
+The private repository workspace also supports staged admission and protected branch reconciliation when their gates are enabled. [Admission and history operations](staged-admission.md)

@@ -1,0 +1,310 @@
+{
+  "envelope": {
+    "schema": "decision.v1",
+    "decision_id": "D-306",
+    "scope": {
+      "tenant": "team-7",
+      "installation": "install-15",
+      "generation": 1,
+      "repository": "repo-15",
+      "target": "main",
+      "importer": ".",
+      "base_oid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "task": "csv.parse@1",
+      "profile": "node24.1.0-linux-x64-esm",
+      "constraints_digest": "51efde29d31d0a39431a4667bd209124a683e70efad45ce58d13ebfd3f30e990",
+      "policy_digest": "95be0674b8536ea931083dfed27b5fbe9fa01abd46ac492f424f899e8b8b79a1",
+      "policy_rev": 7,
+      "actor": "actor-1"
+    },
+    "issued_at": "2026-12-25T18:00:00Z",
+    "expires_at": "2026-12-25T18:15:00Z",
+    "cost_evidence": {
+      "status": "unqualified",
+      "release": null
+    }
+  },
+  "candidates": {
+    "eligible": {
+      "artifact_id": "art_A310",
+      "artifact": {
+        "source": "registry",
+        "name": "parser-a",
+        "version": "3.1.0",
+        "registry": "https://registry.example.invalid/",
+        "integrity": "sha512-GBtUBOQSdeM7yYvLDcm98SKka5W9hwG1Ac6XQlhVzMjK7mqeRu9BXkzf4JU+HyTKsTUZAaznuWKD8N0xvBBsPg==",
+        "peer_context": null,
+        "patch_digest": null,
+        "closure_digest": "396fa61d16b0ae3414c150131ae0e4ac55d6b0c85e79688c23086dfffee13bda"
+      },
+      "availability": "new",
+      "approval_expires_at": null,
+      "status": "eligible",
+      "evidence": {
+        "release": "r18",
+        "cell": "cell-a",
+        "profile": "node24.1.0-linux-x64-esm",
+        "adapter": "adapter-a4",
+        "options": {
+          "coerce": false
+        },
+        "observed_at": "2026-12-24T18:00:00Z",
+        "expires_at": "2027-01-07T18:00:00Z",
+        "parents": 100,
+        "passed": 98,
+        "independent": true,
+        "repetitions": 3,
+        "keep_ids": "pass"
+      },
+      "reasons": [
+        "MANDATORY_PASS"
+      ]
+    },
+    "excluded": {
+      "artifact_id": "art_B261",
+      "artifact": {
+        "source": "registry",
+        "name": "parser-b",
+        "version": "2.6.1",
+        "registry": "https://registry.example.invalid/",
+        "integrity": "sha512-mg1Jxsw7Ksr+1NTo/H8sgEE/JKbM1wcfrtvRBW9SXqhVvpbJLvmTv6kJZSRcAWfA5/e56SqwHFbNiNlnYUUTjg==",
+        "peer_context": null,
+        "patch_digest": null,
+        "closure_digest": "b9077584930f60fb6f4c9c4124755e7838dd15d6404272cf0cb6619a2d110c52"
+      },
+      "availability": "new",
+      "approval_expires_at": null,
+      "status": "excluded",
+      "evidence": {
+        "release": "r18",
+        "cell": "cell-b",
+        "profile": "node24.1.0-linux-x64-esm",
+        "adapter": "adapter-b1",
+        "options": {
+          "coerce": true
+        },
+        "observed_at": "2026-12-24T18:00:00Z",
+        "expires_at": "2027-01-07T18:00:00Z",
+        "parents": 100,
+        "passed": 94,
+        "independent": true,
+        "repetitions": 3,
+        "keep_ids": "fail"
+      },
+      "reasons": [
+        "ID_COERCION",
+        "LOW_BOUND"
+      ]
+    },
+    "existing": {
+      "artifact_id": "art_A310",
+      "artifact": {
+        "source": "registry",
+        "name": "parser-a",
+        "version": "3.1.0",
+        "registry": "https://registry.example.invalid/",
+        "integrity": "sha512-GBtUBOQSdeM7yYvLDcm98SKka5W9hwG1Ac6XQlhVzMjK7mqeRu9BXkzf4JU+HyTKsTUZAaznuWKD8N0xvBBsPg==",
+        "peer_context": null,
+        "patch_digest": null,
+        "closure_digest": "396fa61d16b0ae3414c150131ae0e4ac55d6b0c85e79688c23086dfffee13bda"
+      },
+      "availability": "approved_direct",
+      "approval_expires_at": "2026-12-27T18:00:00Z",
+      "status": "eligible",
+      "evidence": {
+        "release": "r18",
+        "cell": "cell-a",
+        "profile": "node24.1.0-linux-x64-esm",
+        "adapter": "adapter-a4",
+        "options": {
+          "coerce": false
+        },
+        "observed_at": "2026-12-24T18:00:00Z",
+        "expires_at": "2027-01-07T18:00:00Z",
+        "parents": 100,
+        "passed": 98,
+        "independent": true,
+        "repetitions": 3,
+        "keep_ids": "pass"
+      },
+      "reasons": [
+        "APPROVED_REUSE"
+      ]
+    },
+    "unsupported": {
+      "artifact_id": "art_A310",
+      "artifact": {
+        "source": "registry",
+        "name": "parser-a",
+        "version": "3.1.0",
+        "registry": "https://registry.example.invalid/",
+        "integrity": "sha512-GBtUBOQSdeM7yYvLDcm98SKka5W9hwG1Ac6XQlhVzMjK7mqeRu9BXkzf4JU+HyTKsTUZAaznuWKD8N0xvBBsPg==",
+        "peer_context": null,
+        "patch_digest": null,
+        "closure_digest": "396fa61d16b0ae3414c150131ae0e4ac55d6b0c85e79688c23086dfffee13bda"
+      },
+      "availability": "new",
+      "approval_expires_at": null,
+      "status": "untested",
+      "evidence": null,
+      "reasons": [
+        "EVIDENCE_MISSING"
+      ]
+    },
+    "stale": {
+      "artifact_id": "art_A310",
+      "artifact": {
+        "source": "registry",
+        "name": "parser-a",
+        "version": "3.1.0",
+        "registry": "https://registry.example.invalid/",
+        "integrity": "sha512-GBtUBOQSdeM7yYvLDcm98SKka5W9hwG1Ac6XQlhVzMjK7mqeRu9BXkzf4JU+HyTKsTUZAaznuWKD8N0xvBBsPg==",
+        "peer_context": null,
+        "patch_digest": null,
+        "closure_digest": "396fa61d16b0ae3414c150131ae0e4ac55d6b0c85e79688c23086dfffee13bda"
+      },
+      "availability": "new",
+      "approval_expires_at": null,
+      "status": "stale",
+      "evidence": {
+        "release": "r18",
+        "cell": "cell-a",
+        "profile": "node24.1.0-linux-x64-esm",
+        "adapter": "adapter-a4",
+        "options": {
+          "coerce": false
+        },
+        "observed_at": "2026-12-01T00:00:00Z",
+        "expires_at": "2026-12-15T00:00:00Z",
+        "parents": 100,
+        "passed": 98,
+        "independent": true,
+        "repetitions": 3,
+        "keep_ids": "pass"
+      },
+      "reasons": [
+        "EVIDENCE_STALE"
+      ]
+    },
+    "withdrawn": {
+      "artifact_id": "art_A310",
+      "artifact": {
+        "source": "registry",
+        "name": "parser-a",
+        "version": "3.1.0",
+        "registry": "https://registry.example.invalid/",
+        "integrity": "sha512-GBtUBOQSdeM7yYvLDcm98SKka5W9hwG1Ac6XQlhVzMjK7mqeRu9BXkzf4JU+HyTKsTUZAaznuWKD8N0xvBBsPg==",
+        "peer_context": null,
+        "patch_digest": null,
+        "closure_digest": "396fa61d16b0ae3414c150131ae0e4ac55d6b0c85e79688c23086dfffee13bda"
+      },
+      "availability": "new",
+      "approval_expires_at": null,
+      "status": "withdrawn",
+      "evidence": {
+        "release": "r18",
+        "cell": "cell-a",
+        "profile": "node24.1.0-linux-x64-esm",
+        "adapter": "adapter-a4",
+        "options": {
+          "coerce": false
+        },
+        "observed_at": "2026-12-24T18:00:00Z",
+        "expires_at": "2027-01-07T18:00:00Z",
+        "parents": 100,
+        "passed": 98,
+        "independent": true,
+        "repetitions": 3,
+        "keep_ids": "pass"
+      },
+      "reasons": [
+        "EVIDENCE_WITHDRAWN"
+      ]
+    }
+  },
+  "vectors": [
+    {
+      "label": "approved direct dependency",
+      "action": "reuse",
+      "selected_id": "art_A310",
+      "candidates": [
+        "existing",
+        "excluded"
+      ],
+      "reasons": [
+        "APPROVED_REUSE"
+      ],
+      "candidate_set_complete": true
+    },
+    {
+      "label": "new exact artifact",
+      "action": "select",
+      "selected_id": "art_A310",
+      "candidates": [
+        "eligible",
+        "excluded"
+      ],
+      "reasons": [
+        "MANDATORY_PASS"
+      ],
+      "candidate_set_complete": true
+    },
+    {
+      "label": "unmeasured runtime",
+      "action": "review",
+      "selected_id": null,
+      "candidates": [
+        "unsupported"
+      ],
+      "reasons": [
+        "EVIDENCE_MISSING"
+      ],
+      "candidate_set_complete": false
+    },
+    {
+      "label": "bounded tested set",
+      "action": "no_match",
+      "selected_id": null,
+      "candidates": [
+        "excluded"
+      ],
+      "reasons": [
+        "NO_ELIGIBLE_CANDIDATE"
+      ],
+      "candidate_set_complete": true
+    },
+    {
+      "label": "expired release",
+      "action": "review",
+      "selected_id": null,
+      "candidates": [
+        "stale"
+      ],
+      "reasons": [
+        "EVIDENCE_STALE"
+      ],
+      "candidate_set_complete": false
+    },
+    {
+      "label": "withdrawn release",
+      "action": "review",
+      "selected_id": null,
+      "candidates": [
+        "withdrawn"
+      ],
+      "reasons": [
+        "EVIDENCE_WITHDRAWN"
+      ],
+      "candidate_set_complete": false
+    }
+  ],
+  "assertion": {
+    "id": "keep_ids",
+    "input": "account_id,note\r\n00123,\"east, gate\"\r\n",
+    "expected_identifier": "00123",
+    "observed": {
+      "eligible": "00123",
+      "excluded": 123
+    }
+  }
+}

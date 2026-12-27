@@ -1,0 +1,117 @@
+{
+  "schemaVersion": "anp.activity.v1",
+  "batchId": "<id>",
+  "deviceId": "fixture-device",
+  "generatedAt": "<time>",
+  "collectorVersion": "0.2.3",
+  "daily": [
+    {
+      "date": "2026-12-01",
+      "source": "codex",
+      "category": "coding",
+      "metrics": [
+        {
+          "name": "tokens",
+          "value": 730000,
+          "unit": "count",
+          "provenance": "official_account_api",
+          "source": "codex",
+          "coverageStart": "2026-12-01",
+          "coverageEnd": "2026-12-01",
+          "competitiveEligible": true
+        }
+      ]
+    },
+    {
+      "date": "2026-12-01",
+      "source": "claude_code",
+      "category": "coding",
+      "metrics": [
+        {
+          "name": "sessions",
+          "value": 1,
+          "unit": "count",
+          "provenance": "local_exact",
+          "source": "claude_code",
+          "coverageStart": "2026-12-01",
+          "coverageEnd": "2026-12-01",
+          "competitiveEligible": true
+        },
+        {
+          "name": "turns",
+          "value": 2,
+          "unit": "count",
+          "provenance": "local_exact",
+          "source": "claude_code",
+          "coverageStart": "2026-12-01",
+          "coverageEnd": "2026-12-01",
+          "competitiveEligible": true
+        },
+        {
+          "name": "tokens",
+          "value": 270000,
+          "unit": "count",
+          "provenance": "local_exact",
+          "source": "claude_code",
+          "coverageStart": "2026-12-01",
+          "coverageEnd": "2026-12-01",
+          "competitiveEligible": true
+        },
+        {
+          "name": "input_tokens",
+          "value": 160000,
+          "unit": "count",
+          "provenance": "local_exact",
+          "source": "claude_code",
+          "coverageStart": "2026-12-01",
+          "coverageEnd": "2026-12-01",
+          "competitiveEligible": true
+        },
+        {
+          "name": "output_tokens",
+          "value": 30000,
+          "unit": "count",
+          "provenance": "local_exact",
+          "source": "claude_code",
+          "coverageStart": "2026-12-01",
+          "coverageEnd": "2026-12-01",
+          "competitiveEligible": true
+        },
+        {
+          "name": "cache_read_input_tokens",
+          "value": 80000,
+          "unit": "count",
+          "provenance": "local_exact",
+          "source": "claude_code",
+          "coverageStart": "2026-12-01",
+          "coverageEnd": "2026-12-01",
+          "competitiveEligible": true
+        }
+      ],
+      "models": {
+        "demo-a": 270000
+      }
+    }
+  ],
+  "coverage": [
+    {
+      "source": "codex",
+      "coverageStart": "2026-12-01",
+      "coverageEnd": "2026-12-01",
+      "lastSyncedAt": "<time>",
+      "completeness": "full",
+      "competitiveEligible": true,
+      "note": "Account-reported daily usage; local session counters are not added."
+    },
+    {
+      "source": "claude_code",
+      "coverageStart": "2026-12-01",
+      "coverageEnd": "2026-12-01",
+      "lastSyncedAt": "<time>",
+      "completeness": "partial",
+      "competitiveEligible": true,
+      "note": "Exact retained session records include input, output, cache-write, and cache-read tokens; local retention cannot prove complete lifetime coverage."
+    }
+  ],
+  "signature": "<signature>"
+}

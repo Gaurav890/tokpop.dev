@@ -16,6 +16,7 @@
       "type": "array",
       "items": {
         "type": "object",
+        "additionalProperties": false,
         "required": ["date", "source", "category", "metrics"],
         "properties": {
           "date": { "type": "string", "format": "date" },
@@ -32,6 +33,7 @@
       "type": "array",
       "items": {
         "type": "object",
+        "additionalProperties": false,
         "required": ["source", "coverageStart", "coverageEnd", "lastSyncedAt", "completeness", "competitiveEligible"],
         "properties": {
           "source": { "$ref": "#/$defs/source" },

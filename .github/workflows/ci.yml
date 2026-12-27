@@ -34,3 +34,46 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/ai_native_profile
           PUBLIC_APP_URL: http://localhost:3000
+
+  routes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:app --reporter=json --outputFile="$RUNNER_TEMP/routes.json"
+      - name: Verify route suite executed
+        run: jq -e '[.testResults[].assertionResults[] | select(.title == "route discovery sentinel checks live and ready independently" and .status == "passed")] | length == 1' "$RUNNER_TEMP/routes.json"
+
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:15.14
+        env:
+          POSTGRES_PASSWORD: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:postgres
+        env:
+          TEST_POSTGRES_URL: postgresql://postgres:fixture@127.0.0.1:5432/postgres

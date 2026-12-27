@@ -26,8 +26,8 @@ Use a dedicated database role, rotate secrets deliberately, and keep the same `S
 
 ## Operational checks
 
-- `GET /api/health` validates that the service can initialize its schema.
-- The Railway start command runs `pnpm db:migrate` before the web process.
+- `GET /api/live` checks the process. `GET /api/health` checks the database connection and released migration journal.
+- Run the locked database release before starting a new application version. See [database release and legacy adoption](admission/database-release.md).
 - Account deletion cascades through aggregate, device, OAuth, and story records.
 - GitHub-backed storage requires the separately requested `repo` scope.
 - Selected session publishing remains subject to the server-side secret scan.

@@ -18,3 +18,14 @@ describe('activity schema boundary', () => {
     expect(validateActivityBatch(invalid).ok).toBe(false);
   });
 });
+
+it('projects known daily, metric and coverage fields without forwarding private extensions', async () => {
+  const { publicProjection } = await import('./index');
+  const { default: fixture } = await import('../../cli/test-fixtures/parity/daily.json');
+  const candidate = { ...fixture, generatedAt: '2026-12-01T00:00:00Z', run: 'private-marker',
+    daily: fixture.daily.map((day) => ({ ...day, charge: 'private-marker', metrics: day.metrics.map((m) => ({ ...m, grant: 'private-marker' })) })),
+    coverage: fixture.coverage.map((row) => ({ ...row, lastSyncedAt: '2026-12-01T00:00:00Z', attempt: 'private-marker' })) };
+  const projection = publicProjection(candidate as unknown as import('./index').ActivityBatch);
+  expect(JSON.stringify(projection)).not.toContain('private-marker');
+  expect(validateActivityBatch(projection).ok).toBe(true);
+});

@@ -28,7 +28,7 @@ The same repository is deployed to both application services. `BACKEND_URL` is t
 4. Add `SESSION_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, and `PUBLIC_APP_URL` to the `api` service.
 5. Generate a public Railway domain for the `api` service.
 
-The Railway service builds with `pnpm build`, runs migrations before starting, and checks `/api/health` before marking a deployment healthy. The PostgreSQL connection uses Railway private networking.
+Run `pnpm db:migrate` once as an authorized release step before rolling application instances. The service builds with `pnpm build`, starts with `pnpm start`, and checks `/api/health` for database readiness. See [database release and legacy adoption](admission/database-release.md). The PostgreSQL connection uses Railway private networking.
 
 Do not set `BACKEND_URL` on Railway.
 

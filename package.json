@@ -20,7 +20,10 @@
     "test:watch": "vitest",
     "cli": "node packages/cli/bin/anp.mjs",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "node --env-file-if-exists=.env --env-file-if-exists=.env.local db/release/migrate.mjs",
+    "test:app": "vitest run app",
+    "test:postgres": "vitest run --config vitest.postgres.config.ts",
+    "test:contracts": "vitest run packages/decision-contracts"
   },
   "dependencies": {
     "@ai-native-profile/adapters": "workspace:*",

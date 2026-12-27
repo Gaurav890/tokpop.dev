@@ -1,0 +1,3 @@
+{"sessionId":"fixture-session","timestamp":"2026-12-01T12:00:00Z","message":{"id":"first","model":"demo-a","usage":{"input_tokens":100000,"cache_read_input_tokens":40000,"output_tokens":20000},"content":[{"type":"text","text":"private-fixture-sentinel"}]}}
+{"sessionId":"fixture-session","timestamp":"2026-12-01T12:00:00Z","message":{"id":"first","model":"demo-a","usage":{"input_tokens":100000,"cache_read_input_tokens":40000,"output_tokens":20000}}}
+{"sessionId":"fixture-session","timestamp":"2026-12-01T12:10:00Z","message":{"id":"repair","model":"demo-a","usage":{"input_tokens":60000,"cache_read_input_tokens":40000,"output_tokens":10000}}}

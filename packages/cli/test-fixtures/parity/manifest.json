@@ -1,0 +1,5 @@
+{
+  "version": "0.2.3",
+  "archive": ["README.md", "bin/anp.mjs", "package.json", "src/background-sync.mjs", "src/claude-usage.mjs", "src/codex-app-server.ts", "src/codex-executable.mjs", "src/codex-usage.mjs", "src/file-discovery.mjs", "src/open-browser.mjs"],
+  "background": ["bin/anp.mjs", "src/background-sync.mjs", "src/claude-usage.mjs", "src/codex-executable.mjs", "src/codex-usage.mjs", "src/file-discovery.mjs", "src/open-browser.mjs"]
+}

@@ -1,0 +1,49 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`preserves dashboard headings and destinations across sign-in and coverage states 1`] = `
+{
+  "connected": {
+    "links": [
+      "/dashboard",
+      "/connections",
+      "/u/builder",
+      "/leaderboard",
+      "/settings/privacy",
+      "/share",
+      "/methodology",
+    ],
+    "title": "Your evidence, at a glance.",
+  },
+  "empty": {
+    "links": [
+      "/",
+      "/share",
+      "/dashboard",
+      "/connections",
+      "/settings/privacy",
+      "/settings/devices",
+      "/share?onboarding=1",
+    ],
+    "title": "Your card is ready for its stats.",
+  },
+  "guest": {
+    "links": [
+      "/",
+      "/api/auth/github/start?return_to=%2Fshare%3Fonboarding%3D1",
+      "/api/auth/github/start?return_to=/share?onboarding=1",
+    ],
+    "title": "One live card. Your whole build story.",
+  },
+  "partial": {
+    "links": [
+      "/dashboard",
+      "/connections",
+      "/settings/privacy",
+      "/leaderboard",
+      "/share",
+      "/methodology",
+    ],
+    "title": "Your evidence, at a glance.",
+  },
+}
+`;

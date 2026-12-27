@@ -1,5 +1,7 @@
 import { Pool, types, type PoolClient, type QueryResultRow } from 'pg';
 
+import { withTransaction } from './transaction.mjs';
+
 types.setTypeParser(20, Number);
 
 export type DatabaseResult<T extends QueryResultRow = QueryResultRow> = {
@@ -76,20 +78,16 @@ export class Database {
     return { results: result.rows, meta: { changes: result.rowCount ?? 0 } };
   }
 
+  transaction<T>(operation: (client: PoolClient) => Promise<T>): Promise<T> {
+    return withTransaction(this.pool, operation);
+  }
+
   async batch(statements: PreparedQuery[]): Promise<DatabaseResult[]> {
-    const client = await this.pool.connect();
-    try {
-      await client.query('BEGIN');
+    return this.transaction(async (client) => {
       const results: DatabaseResult[] = [];
       for (const statement of statements) results.push(await statement.executeWith(client));
-      await client.query('COMMIT');
       return results;
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    } finally {
-      client.release();
-    }
+    });
   }
 
   async close(): Promise<void> {

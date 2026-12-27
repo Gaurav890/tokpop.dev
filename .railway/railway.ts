@@ -6,7 +6,7 @@ export default defineRailway(() => {
   const api = service('api', {
     source: github('Gaurav890/ai-native-profile'),
     build: 'pnpm build',
-    start: 'pnpm db:migrate && pnpm start',
+    start: 'pnpm start',
     healthcheck: '/api/health',
     env: {
       NODE_ENV: 'production',

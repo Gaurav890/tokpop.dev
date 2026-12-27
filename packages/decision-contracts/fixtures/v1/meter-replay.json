@@ -1,0 +1,306 @@
+{
+  "schema": "meter.replay.v1",
+  "run": {
+    "schema": "meter.run.v1",
+    "run": "R-42",
+    "owner": "actor-1",
+    "tenant": "team-7",
+    "repository": "repo-15",
+    "installation_generation": 1,
+    "importer": ".",
+    "target": "main",
+    "decision": "D-306",
+    "task": "csv.parse@1",
+    "first_artifact": "art_A310",
+    "profile": "node24.1.0-linux-x64-esm",
+    "state": "stopped",
+    "started_at": "2026-12-25T18:00:00Z",
+    "final_head": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "verifier": "fixture-ci",
+    "assertion_digest": "0b342c039a08767b5c335a546d6f4eb5298b2ff188bd7cf71ba627493034c70e",
+    "currency": "USD",
+    "consent": {
+      "local_capture": true,
+      "grant_revision": 3,
+      "workspace": {
+        "tenant": "team-7",
+        "contributor": "actor-1",
+        "grant": "grant-3"
+      },
+      "research": null
+    },
+    "installation": "install-15"
+  },
+  "segments": [
+    {
+      "schema": "meter.segment.v1",
+      "run": "R-42",
+      "segment": 1,
+      "decision": "D-306",
+      "artifact": "art_A310",
+      "identity": {
+        "source": "registry",
+        "name": "parser-a",
+        "version": "3.1.0",
+        "registry": "https://registry.example.invalid/",
+        "integrity": "sha512-GBtUBOQSdeM7yYvLDcm98SKka5W9hwG1Ac6XQlhVzMjK7mqeRu9BXkzf4JU+HyTKsTUZAaznuWKD8N0xvBBsPg==",
+        "peer_context": null,
+        "patch_digest": null,
+        "closure_digest": "396fa61d16b0ae3414c150131ae0e4ac55d6b0c85e79688c23086dfffee13bda"
+      },
+      "started_at": "2026-12-25T18:00:00Z"
+    }
+  ],
+  "attempts": [
+    {
+      "schema": "meter.attempt.v1",
+      "run": "R-42",
+      "attempt": 1,
+      "segment": 1,
+      "reason": "start",
+      "state": "failed",
+      "components": [
+        "model",
+        "dedicated_ci"
+      ]
+    },
+    {
+      "schema": "meter.attempt.v1",
+      "run": "R-42",
+      "attempt": 2,
+      "segment": 1,
+      "reason": "repair",
+      "state": "passed",
+      "components": [
+        "model",
+        "dedicated_ci"
+      ]
+    }
+  ],
+  "spans": [
+    {
+      "schema": "meter.span.v1",
+      "run": "R-42",
+      "span": "span-1",
+      "attempt": 1,
+      "segment": 1,
+      "stream": "stream-1",
+      "first": 1,
+      "last": 1,
+      "source": "claude",
+      "adapter": 1,
+      "model": "demo-a",
+      "basis": "api",
+      "gap_codes": []
+    },
+    {
+      "schema": "meter.span.v1",
+      "run": "R-42",
+      "span": "span-2",
+      "attempt": 2,
+      "segment": 1,
+      "stream": "stream-2",
+      "first": 1,
+      "last": 1,
+      "source": "claude",
+      "adapter": 1,
+      "model": "demo-a",
+      "basis": "api",
+      "gap_codes": []
+    }
+  ],
+  "batches": [
+    {
+      "schema": "meter.batch.v1",
+      "run": "R-42",
+      "grant_revision": 3,
+      "stream": "stream-1",
+      "batch": "batch-1",
+      "first": 1,
+      "last": 1,
+      "events": [
+        {
+          "seq": 1,
+          "event": "event-1",
+          "rev": 1,
+          "supersedes": null,
+          "kind": "usage.final",
+          "attempt": 1,
+          "segment": 1,
+          "span": "span-1",
+          "source": "claude",
+          "adapter": 1,
+          "model": "demo-a",
+          "basis": "api",
+          "rate_key": "fixture.1",
+          "duration_ms": 8300,
+          "time_bucket_utc": "2026-12-25T18:01:00Z",
+          "units": {
+            "uncached": 100000,
+            "read": 40000,
+            "write_5m": 0,
+            "write_1h": 0,
+            "output": 20000,
+            "reasoning_subset": null
+          },
+          "coverage": "complete",
+          "gap_codes": []
+        }
+      ]
+    },
+    {
+      "schema": "meter.batch.v1",
+      "run": "R-42",
+      "grant_revision": 3,
+      "stream": "stream-2",
+      "batch": "batch-2",
+      "first": 1,
+      "last": 1,
+      "events": [
+        {
+          "seq": 1,
+          "event": "event-2",
+          "rev": 1,
+          "supersedes": null,
+          "kind": "usage.final",
+          "attempt": 2,
+          "segment": 1,
+          "span": "span-2",
+          "source": "claude",
+          "adapter": 1,
+          "model": "demo-a",
+          "basis": "api",
+          "rate_key": "fixture.1",
+          "duration_ms": 8300,
+          "time_bucket_utc": "2026-12-25T18:02:00Z",
+          "units": {
+            "uncached": 60000,
+            "read": 40000,
+            "write_5m": 0,
+            "write_1h": 0,
+            "output": 10000,
+            "reasoning_subset": null
+          },
+          "coverage": "complete",
+          "gap_codes": []
+        }
+      ]
+    }
+  ],
+  "amounts": [
+    {
+      "schema": "meter.amount.v1",
+      "run": "R-42",
+      "line": "model-1",
+      "rev": 1,
+      "supersedes": null,
+      "attempt": 1,
+      "component": "model",
+      "basis": "customer_estimate",
+      "currency": "USD",
+      "value": "0.42",
+      "coverage": "complete",
+      "source_ref": "estimate-model-1",
+      "source_revision": "fixture.1",
+      "settled": false,
+      "exclusive": false,
+      "usage_refs": [
+        {
+          "stream": "stream-1",
+          "event": "event-1",
+          "rev": 1
+        }
+      ]
+    },
+    {
+      "schema": "meter.amount.v1",
+      "run": "R-42",
+      "line": "dedicated_ci-1",
+      "rev": 1,
+      "supersedes": null,
+      "attempt": 1,
+      "component": "dedicated_ci",
+      "basis": "customer_estimate",
+      "currency": "USD",
+      "value": "0.04",
+      "coverage": "complete",
+      "source_ref": "estimate-dedicated_ci-1",
+      "source_revision": "fixture.1",
+      "settled": false,
+      "exclusive": false,
+      "usage_refs": []
+    },
+    {
+      "schema": "meter.amount.v1",
+      "run": "R-42",
+      "line": "model-2",
+      "rev": 1,
+      "supersedes": null,
+      "attempt": 2,
+      "component": "model",
+      "basis": "customer_estimate",
+      "currency": "USD",
+      "value": "0.24",
+      "coverage": "complete",
+      "source_ref": "estimate-model-2",
+      "source_revision": "fixture.1",
+      "settled": false,
+      "exclusive": false,
+      "usage_refs": [
+        {
+          "stream": "stream-2",
+          "event": "event-2",
+          "rev": 1
+        }
+      ]
+    },
+    {
+      "schema": "meter.amount.v1",
+      "run": "R-42",
+      "line": "dedicated_ci-2",
+      "rev": 1,
+      "supersedes": null,
+      "attempt": 2,
+      "component": "dedicated_ci",
+      "basis": "customer_estimate",
+      "currency": "USD",
+      "value": "0.02",
+      "coverage": "complete",
+      "source_ref": "estimate-dedicated_ci-2",
+      "source_revision": "fixture.1",
+      "settled": false,
+      "exclusive": false,
+      "usage_refs": []
+    }
+  ],
+  "proofs": [
+    {
+      "schema": "meter.proof.v1",
+      "proof": "proof-42",
+      "rev": 1,
+      "supersedes": null,
+      "run": "R-42",
+      "tenant": "team-7",
+      "repository": "repo-15",
+      "installation_generation": 1,
+      "target": "main",
+      "importer": ".",
+      "decision": "D-306",
+      "task": "csv.parse@1",
+      "artifact": "art_A310",
+      "issuer": "fixture-ci",
+      "assertion_digest": "0b342c039a08767b5c335a546d6f4eb5298b2ff188bd7cf71ba627493034c70e",
+      "workflow_run": "check-2",
+      "tested_head": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "concluded_at": "2026-12-25T18:15:00Z",
+      "conclusion": "pass",
+      "delivery": {
+        "head": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "artifact": "art_A310",
+        "landed_at": "2026-12-28T18:00:00Z",
+        "lineage": "exact"
+      },
+      "installation": "install-15"
+    }
+  ]
+}

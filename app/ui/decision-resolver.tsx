@@ -113,6 +113,7 @@ export async function DecisionResolver({
                             />
                             <br />
                             Use the tested option <code>coerce: false</code>.
+                            {process.env.TOKPOP_RUN_RECEIPTS==='1' && <Link href="/integrations/track">Track an integration</Link>}
                           </p>
                         )}
                     </>

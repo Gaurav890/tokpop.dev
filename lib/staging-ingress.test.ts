@@ -10,7 +10,8 @@ it('exposes the synthetic read surfaces only on the named staging environment an
   };
   expect(() => requireStaging(env)).not.toThrow();
   expect(() => requireStaging({ ...env, RAILWAY_ENVIRONMENT_NAME: 'production' })).toThrow();
-  expect(() => requireStaging({ ...env, TOKPOP_RUN_SHARE: '1' })).toThrow();
+  for(const flag of ['RUN_SHARE','RUN_RECEIPTS','PRIVACY_OPS','BILLING_TEST','BILLING_CHECKOUT','PRICE_IMPORT','COST_COHORTS'])
+    expect(()=>requireStaging({...env,['TOKPOP_'+flag]:'1'})).toThrow();
   expect(() => requireStaging({ ...env, DATABASE_URL: 'postgresql://test@other.internal/app' })).toThrow();
   expect(stagingRead('GET', '/api/health')).toBe(true);
   expect(stagingRead('GET', '/api/v1/cards/demo')).toBe(true);

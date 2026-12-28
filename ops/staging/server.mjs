@@ -37,8 +37,9 @@ export function requireStaging(env) {
     env.RAILWAY_ENVIRONMENT_ID !== env.TOKPOP_STAGE_ENVIRONMENT_ID ||
     !env.DATABASE_URL ||
     new URL(env.DATABASE_URL).hostname !== env.TOKPOP_STAGE_DATABASE_HOST ||
-    ['BACKEND_URL', 'STRIPE_SECRET_KEY'].some((k) => env[k]) ||
-    env.TOKPOP_RUN_SHARE === '1' ||
+    ['BACKEND_URL', 'STRIPE_SECRET_KEY', 'TOKPOP_STRIPE_TEST_KEY', 'TOKPOP_STRIPE_TEST_WEBHOOK_SECRET'].some((k) => env[k]) ||
+    ['TOKPOP_RUN_SHARE','TOKPOP_PRICE_IMPORT','TOKPOP_COST_COHORTS','TOKPOP_RUN_RECEIPTS','TOKPOP_PRIVACY_OPS'].some(k=>env[k]==='1') ||
+    env.TOKPOP_BILLING_TEST === '1' || env.TOKPOP_BILLING_CHECKOUT === '1' ||
     (!fixture &&
       [
         'TOKPOP_POLICY',

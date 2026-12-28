@@ -1,4 +1,5 @@
 import { observeProposal } from './coverage-observations';
+import { reserveProtection, serviceEnded } from './billing-protection';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { getDatabase } from './client';
@@ -98,6 +99,7 @@ export async function configureAdmission(
     if (repo.owner !== e.tenant) reject(403, 'INVALID_SCOPE');
     const cmd = parsed.data;
     if (cmd.op === 'stage_admission') {
+      await reserveProtection(tx,e);
       const start = gitOid.parse((await repo.read('/branches/' + encodeURIComponent(e.target))).commit?.sha);
       const inserted = await tx.query(
         `INSERT INTO admission_targets(tenant_id,repository,generation,target,start_oid,staged_by) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`,
@@ -407,6 +409,7 @@ async function evaluateSafely(
   head: string,
 ) {
   try {
+    if (await serviceEnded(tx,e)) return blocked('SERVICE_ENDED');
     return await evaluate(tx, e, repo, s, base, head);
   } catch (err) {
     if (err instanceof ServiceError)
@@ -444,6 +447,8 @@ export async function workAdmission(
         ])
       ).rows[0];
       if (!target) return { state: 'idle' };
+      if((await tx.query('SELECT 1 FROM protected_slots WHERE tenant_id=$1 AND repository=$2 AND generation=$3 AND released_at IS NOT NULL',keys)).rowCount)
+        return {state:'released'};
       const job = (
         await tx.query(
           `SELECT *,due_at::text AS version FROM admission_subjects WHERE ${targetFilter} AND active AND (due_at<=now() OR EXISTS (SELECT 1 FROM evidence_releases r WHERE greatest(r.published_at,r.withdrawn_at)>admission_subjects.last_evaluated_at)) ORDER BY due_at,subject_key LIMIT 1 FOR UPDATE`,

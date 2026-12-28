@@ -52,6 +52,7 @@ export async function getSetup(user: GitHubSession, tenant: string, repository: 
       previews: preview.rows,
       mode: 'preview' as const,
       proofEnabled: process.env.TOKPOP_RUN_PROOF === '1',
+      receiptsEnabled:process.env.TOKPOP_RUN_RECEIPTS==='1',
       admissionEnabled: process.env.TOKPOP_ADMISSION === '1',
       reconciliationEnabled: process.env.TOKPOP_RECONCILE === '1',
     };

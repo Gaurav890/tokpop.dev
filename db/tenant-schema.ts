@@ -35,6 +35,7 @@ export const memberships = pgTable(
     user: text('user_id').notNull(),
     generation: uuid('account_generation').notNull(),
     role: text('role').notNull(),
+    membershipEpoch: uuid('membership_epoch').notNull().defaultRandom(),
   },
   (t) => [
     primaryKey({ columns: [t.tenant, t.user, t.generation] }),

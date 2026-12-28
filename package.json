@@ -26,6 +26,16 @@
     "test:postgres": "vitest run --config vitest.postgres.config.ts",
     "test:contracts": "vitest run packages/decision-contracts",
     "test:evidence": "vitest run packages/csv-evidence",
+    "drill:resolver": "tsx ops/drills/resolver-load.ts",
+    "drill:browser": "TOKPOP_BROWSER_DRILL=1 vitest run --config vitest.postgres.config.ts -t 'private receipt browser'",
+    "drill:pressure": "TOKPOP_PRESSURE_DRILL=full vitest run --config vitest.postgres.config.ts -t 'synthetic metering pressure'",
+    "drill:pitr": "tsx ops/drills/pitr.ts",
+    "drill:admission": "TOKPOP_ADMISSION_DRILL=1 vitest run --config vitest.postgres.config.ts -t 'synthetic admission throughput'",
+    "drill:restore": "tsx ops/drills/restore.ts",
+    "proof:meter": "tsx ops/meter-proof.ts",
+    "proof:research": "tsx ops/check-research-window.ts",
+    "privacy:work": "tsx ops/privacy-work.ts",
+    "billing:work": "tsx ops/billing-work.ts",
     "proof:work": "tsx ops/run-proof-work.ts",
     "reconcile:work": "tsx ops/reconcile-work.ts",
     "admission:work": "tsx ops/preview-work.ts --admission",
@@ -45,6 +55,7 @@
     "pg": "^8.23.1",
     "react": "19.2.6",
     "react-dom": "19.2.6",
+    "stripe": "23.4.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -57,12 +68,13 @@
     "drizzle-kit": "0.31.10",
     "eslint": "9.39.4",
     "eslint-config-next": "16.4.5",
+    "playwright-core": "1.66.1",
     "railway": "^3.15.0",
     "tailwindcss": "4.2.1",
+    "tsx": "4.23.15",
     "typescript": "5.9.3",
     "vite": "8.0.16",
-    "vitest": "^4.1.11",
-    "tsx": "4.23.15"
+    "vitest": "^4.1.11"
   },
   "type": "module",
   "pnpm": {

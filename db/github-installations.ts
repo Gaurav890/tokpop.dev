@@ -88,6 +88,12 @@ export async function finishInstall(
       proof.owner !== tenant
     )
       reject(403, 'INSTALLATION_UNVERIFIED');
+    if(process.env.TOKPOP_BILLING_TEST==='1'){
+      await tx.query('SELECT tenant_id FROM organizations WHERE tenant_id=$1 FOR UPDATE',[tenant]);
+      const {currentPlan}=await import('./billing-protection');
+      if(await currentPlan(tx,tenant)==='free' && (await tx.query(`SELECT 1 FROM installed_repositories r JOIN app_installations i USING(tenant_id,installation,generation)
+        WHERE r.tenant_id=$1 AND r.repository<>$2 AND i.state='active' LIMIT 1`,[tenant,pending.repository])).rowCount) reject(409,'PREVIEW_CAPACITY');
+    }
     await tx.query('INSERT INTO installation_routes VALUES($1,$2) ON CONFLICT DO NOTHING', [
       installation,
       tenant,

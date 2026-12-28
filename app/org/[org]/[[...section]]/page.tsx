@@ -25,6 +25,8 @@ async function workspace(props: Props) {
     return (
       <DecisionLayout>
         <h1>Organization workspace</h1>
+        {process.env.TOKPOP_BILLING_TEST==='1' && <Link href={'/org/'+org+'/billing'}>Billing</Link>}
+        {process.env.TOKPOP_RUN_RECEIPTS==='1' && <Link href={'/org/'+org+'/costs'}>Integration costs</Link>}
         <Link href="/integrations/github">Choose an authorized repository</Link>
       </DecisionLayout>
     );

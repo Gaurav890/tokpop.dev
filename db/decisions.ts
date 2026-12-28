@@ -5,6 +5,7 @@ import { freshSession, type GitHubSession } from '../lib/auth';
 import { context } from './tenant-authority';
 import { getDatabase } from './client';
 import { activePolicy } from './policy';
+import { historyDays } from './billing-protection';
 import { recordRunChoice } from './run-intake';
 import { authorize, budget, type BrowserBinding, type Capability, type LinkToken } from './decision-links';
 import { catalog, constraintsDigest, hash, publicQuery } from '../lib/decision-catalog';
@@ -136,9 +137,13 @@ async function authorized(token: LinkToken | BrowserBinding, capability: Capabil
 }
 export async function readDecision(token: LinkToken, ref: string) {
   await authorized(token, 'read');
-  return getDatabase().transaction(
-    async (tx) => (await load(tx, await authorize(tx, token, 'read'), ref)).result,
-  );
+  return getDatabase().transaction(async tx=>{
+    const a=await authorize(tx,token,'read');
+    const days=await historyDays(tx,a.tenant);
+    const row=(await tx.query("SELECT result FROM decision_records WHERE tenant_id=$1 AND repository=$2 AND decision=$3 AND created_at>now()-$4*interval '1 day'",[a.tenant,a.repository,ref,days])).rows[0];
+    if(!row) reject(404,'INACCESSIBLE');
+    return row.result as Resolution;
+  });
 }
 function requestDetails(key: string | null, route: string, a: Authority, body: unknown) {
   if (!id.safeParse(key).success) reject(422, 'IDEMPOTENCY_KEY');

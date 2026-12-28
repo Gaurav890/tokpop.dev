@@ -138,7 +138,7 @@ it.each(['claude', 'codex'])(
     await expect(
       runCommand({ ...ctx, confirm: async () => false }, 'send', run, { workspace: '77' }),
     ).rejects.toThrow('SHARING_CONSENT_REQUIRED');
-    expect((await runCommand(ctx, 'send', run, { workspace: '77' })).state).toBe('sent');
+    expect(await runCommand(ctx,'send',run,{workspace:'77'})).toMatchObject({state:'sent',receipt_path:'/org/77/integrations/'+remote});
     expect(captured).toHaveLength(4);
     expect(await runCommand(ctx, 'revoke', run, {})).toMatchObject({ revoked: true, remote });
     expect(await runCommand(ctx, 'purge', run, { local: true })).toMatchObject({

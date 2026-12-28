@@ -1,6 +1,6 @@
 # Staged admission and protected branch history
 
-Each selected repository has one target branch. An owner can stage the GitHub App check from the private repository workspace. The repository administrator controls branch protection in GitHub. The hosted staging services serve the sixth delivery with the App gates disabled. Admission and reconciliation have been exercised with local fixtures.
+Each selected repository has one target branch. An owner can stage the GitHub App check from the private repository workspace. The repository administrator controls branch protection in GitHub. The local acceptance checks use a fixture installation. A hosted check requires a separately authorized non-production repository and administrator.
 
 ## Staging the check
 

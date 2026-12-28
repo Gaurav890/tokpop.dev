@@ -139,17 +139,18 @@ export async function snapshotAssertion(
     [s.tenant, run, epoch, s.target, snapshot, local, choice.issued_at, workflowProofVersion],
   );
 }
-export const sharedRun = ` FROM effort_runs r JOIN meter_grants g USING(tenant_id,run_id)
+export const eligibleRun = ` FROM effort_runs r JOIN meter_grants g USING(tenant_id,run_id)
  JOIN meter_devices d ON d.tenant_id=r.tenant_id AND d.device_id=r.device_id
  JOIN memberships owner ON owner.tenant_id=r.tenant_id AND owner.user_id=r.owner AND owner.account_generation=r.account_generation
  JOIN repository_access a ON a.tenant_id=r.tenant_id AND a.repository=r.repository AND a.user_id=r.owner AND a.account_generation=r.account_generation
  JOIN installed_repositories ir ON ir.tenant_id=r.tenant_id AND ir.repository=r.repository
  JOIN app_installations i ON i.tenant_id=ir.tenant_id AND i.installation=ir.installation AND i.generation=ir.generation
  LEFT JOIN run_assertions s ON s.tenant_id=r.tenant_id AND s.run_id=r.run_id
- WHERE r.tenant_id=$1 AND r.repository=$2 AND r.run_id=$3 AND r.deleted_at IS NULL AND g.revoked_at IS NULL AND d.revoked_at IS NULL
+ WHERE r.tenant_id=$1 AND r.deleted_at IS NULL AND r.expires_at>clock_timestamp() AND g.revoked_at IS NULL AND d.revoked_at IS NULL
  AND owner.role IN ('owner','member','editor','reviewer') AND a.access_level='write' AND a.expires_at>clock_timestamp() AND a.installation_generation=i.generation
  AND i.state='active' AND r.installation=i.installation AND r.installation_generation=i.generation
  AND (s.run_id IS NULL OR (s.repository_epoch=coalesce(ir.enrollment_epoch,ir.generation) AND s.target=ir.target))`;
+export const sharedRun=eligibleRun+' AND r.repository=$2 AND r.run_id=$3';
 export async function readRunProof(user: GitHubSession, tenant: string, repository: string, run: string) {
   staged('GITHUB_APP');
   staged('RUN_PROOF');

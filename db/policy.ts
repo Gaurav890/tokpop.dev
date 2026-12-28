@@ -13,6 +13,7 @@ import {
 } from '../packages/decision-contracts/src/policy';
 import { canonicalJson } from '../packages/decision-contracts/src/shared';
 import { freshSession, type GitHubSession } from '../lib/auth';
+import { requirePaidPolicy } from './billing-protection';
 import { reject } from '../lib/staged-api';
 import { getDatabase } from './client';
 import { audit, context } from './tenant-authority';
@@ -47,6 +48,7 @@ async function authorize(
     ).rowCount
   )
     reject(404, 'UNAVAILABLE');
+  return rows[0].role as string;
 }
 export async function activePolicy(tx: PoolClient, tenant: string, repository: string | null) {
   const scope = scopeFor(repository),
@@ -111,7 +113,7 @@ export async function changePolicy(
   if (!parsed.success) reject(422, 'INVALID_SHAPE');
   const cmd = parsed.data;
   return getDatabase().transaction(async (tx) => {
-    await authorize(tx, user, tenant, cmd.repository, true);
+    const role=await authorize(tx, user, tenant, cmd.repository, true);
     const head = await activePolicy(tx, tenant, cmd.repository);
     if (cmd.op === 'draft') {
       proposed(head.parent, cmd.rules);
@@ -214,6 +216,7 @@ export async function changePolicy(
         );
       return result;
     }
+    await requirePaidPolicy(tx,tenant,!cmd.repository || role!=='owner');
     if (!ifMatch) reject(428, 'PRECONDITION_REQUIRED');
     if (
       ifMatch !== '"' + head.digest + '"' ||

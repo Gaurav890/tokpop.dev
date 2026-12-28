@@ -181,7 +181,34 @@ The sixth delivery was committed as `caf8af0` and pushed to staging. All four CI
 
 The coverage, run-proof and optional Actions-read gates default to zero. The staging release checklist and deployment evidence are tracked on [PR #41](https://github.com/Gaurav890/tokpop.dev/pull/41).
 
-## Remaining work
+## Eighth delivery
+
+Started from staging `90958e2`. This delivery uses synthetic accounts and disposable databases.
+
+- [x] D23 — Test-only subscriptions, verified invoices and reversals, serialized slot limits, retained-target confirmation, failed-renewal recovery and safe check removal. A failed event yields to other accounts. Reactivation preserves protected targets.
+- [x] D24 — Membership-scoped export, revocation, 30-day workspace purge and restore reconciliation. An independently held signed manifest detects missing post-backup withdrawals. Protected organization audit and financial records survive a personal withdrawal.
+- [ ] D25 — Resolver load, application admission, provider faults, encrypted point-in-time recovery and logical restore passed locally. Operations still needs an independent signed incident record and evidence of off-service backup retention and recovery. [Operating rehearsal](docs/admission/operating-rehearsal.md)
+- [ ] D26 — Pilot terms, baseline and reviewer annotation fields are prepared. Participant acceptance, measured objections and written pilot outcomes require a consenting cohort. [Pilot intake](docs/admission/preview-pilot.md)
+- [x] M08 — Signed provider and dedicated CI statements, fractional amounts, credits across periods, statement revisions and clearly unassigned amounts. Imports and consent-bound allocations use synthetic finance fixtures.
+- [x] M09 — Activity can start local tracking. Authenticated receipts and exports distinguish proof, estimates, partial charges and settled amounts. Grant revocation clears the reader. [Receipt operations](docs/metering/receipts.md)
+- [x] M10 — Fixed private cohorts, sparse or incomplete comparisons and signed economic qualification and rollback. The offline research reviewer checks separately approved windows, current consent, public artifacts, minimum diversity and overlapping releases. The standard selector stays active.
+- [x] M11 — Local tests verified isolation, erasure, held admission during a metering outage and retry recovery. The 30-minute drill accepted 450,000 events across two tenants with no recorded gaps and 1,797 concurrent admission decisions checked. Batch acknowledgement p95 was 78 ms against a 300 ms target.
+- [ ] M12 — The local proof pack reproduces the two-attempt fixture, hashes its inputs and withholds prices and proof when evidence is missing. Captures on both pinned clients, blinded independent review, matched source evidence and D25 sign-off are pending. [Release evidence](docs/metering/release-evidence.md)
+- [ ] D27 and D28 — Hosted App canaries remain deferred. A participant-approved paid canary and subsequent GA review depend on D25, D26 and M12.
+
+### Eighth-delivery verification
+
+| Check | Local result |
+| --- | --- |
+| Application and routes | 402 tests passed across 78 files. A separate run passed all 20 route checks including the discovery sentinel. The optional restricted CSV holdout test was skipped. |
+| Database | 68 integration tests passed on PostgreSQL 15.14 and all 68 passed on 18.7. The six additive migrations through `0032_billing_event_retries` have verified fresh and legacy fingerprints on both versions. |
+| Build and distribution | Frozen lockfile, type checking, migration snapshot checks, optimized Next.js build and standalone CLI installation smoke passed. The production dependency audit reported no known vulnerabilities. Lint reported one existing navigation warning in the privacy settings form. |
+| Browser | At 375px, the synthetic owner and reviewer used the dashboard tracking entry, private cost and billing views, keyboard refresh and CSV export. A reviewer was denied invoice export. The signed-out and revoked views withheld the receipt. The test verified the durable withdrawal entry. |
+| Recovery | Logical restore to the latest migration, physical point-in-time recovery from an encrypted base backup and three encrypted WAL segments, and repeat replay of a post-backup withdrawal passed. The restore verified the independently retained manifest and an unaffected tenant. |
+| Metering load | At 250 events/s for 30 minutes, 60 streams submitted 4,500 acknowledged batches. Both tenants stored 225,000 events. Admission p95 was 17 ms. A follow-up smoke test on the final schema passed with 2,000 events and eight admission checks. |
+| Metering evidence | `pnpm proof:meter` checked 11 inputs, 270,000 observed tokens and USD 0.72 in synthetic estimated charges. With price and proof inputs withheld, the report returned unknown proof and no amount. |
+
+## Work order dependencies
 
 | Order | Deliverable | Prerequisites |
 | --- | --- | --- |

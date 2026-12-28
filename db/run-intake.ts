@@ -130,6 +130,7 @@ export async function createRunIn(
     )
   ).rows[0];
   if (!d) reject(403, 'SCOPE_MISMATCH');
+  if ((await tx.query('SELECT 1 FROM run_withdrawals WHERE tenant_id=$1 AND device_id=$2 AND request_key=$3',[v.tenant,d.device_id,requestKey])).rowCount) reject(409,'RUN_WITHDRAWN');
   const catalog = await tx.query(
     'SELECT 1 FROM meter_source_catalog WHERE source=$1 AND adapter=$2 AND model=$3 AND active FOR SHARE',
     [v.source, v.adapter, v.model],
@@ -202,9 +203,11 @@ export async function createRunIn(
     span = randomUUID(),
     expires = new Date(Date.now() + 10 * 60000);
   const receipt = tokens(v.tenant, run, d.device_id, stream, span, 1, expires);
+  const {historyDays}=await import('./billing-protection');
+  const retention=await historyDays(tx,v.tenant);
   await tx.query(
     `INSERT INTO effort_runs(tenant_id,run_id,owner,account_generation,device_id,repository,installation,installation_generation,decision,state,expires_at,request_key,request_hash)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'active',now()+interval '14 days',$10,$11)`,
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'active',now()+$12*interval '1 day',$10,$11)`,
     [
       v.tenant,
       run,
@@ -217,6 +220,7 @@ export async function createRunIn(
       v.decision,
       requestKey,
       hash,
+      retention,
     ],
   );
   await snapshotAssertion(tx,run,choice,localContribution,stored.repository_epoch,proofConnect);
@@ -243,6 +247,10 @@ export async function createRunIn(
     sha(receipt.ticket),
     expires,
   ]);
+  if(process.env.TOKPOP_COST_COHORTS==='1') {
+    const {enrollCohort}=await import('./cohort-enrollment');
+    await enrollCohort(tx,choice,run,stored.repository_epoch,v);
+  }
   await audit(tx, user, v.tenant, 'meter.sharing_approved', run);
   return receipt;
 }
@@ -321,13 +329,18 @@ export async function renewLease(run: string, a: Auth) {
 }
 export async function revokeRun(user: GitHubSession, tenant: string, run: string) {
   return getDatabase().transaction(async (tx) => {
+    if (process.env.TOKPOP_PRIVACY_OPS==='1') await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1,69))',[tenant]);
     await member(tx, user, tenant);
     if (!uuid(run)) reject(404, 'INACCESSIBLE');
     const { rows } = await tx.query(
-      'SELECT owner FROM effort_runs WHERE tenant_id=$1 AND run_id=$2 FOR UPDATE',
+      'SELECT owner,device_id,request_key FROM effort_runs WHERE tenant_id=$1 AND run_id=$2 FOR UPDATE',
       [tenant, run],
     );
     if (rows[0]?.owner !== user.userId) reject(404, 'INACCESSIBLE');
+    if (process.env.TOKPOP_PRIVACY_OPS==='1') {
+      const {withdrawSharedRun}=await import('./erasure');
+      await withdrawSharedRun(tx,tenant,run,rows[0].device_id,rows[0].request_key);
+    }
     await tx.query(
       'UPDATE meter_grants SET revoked_at=now(),revision=revision+1 WHERE tenant_id=$1 AND run_id=$2 AND revoked_at IS NULL',
       [tenant, run],

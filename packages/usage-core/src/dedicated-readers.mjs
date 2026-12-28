@@ -17,9 +17,14 @@ const silentClaude = new Set([
   'last-prompt',
   'file-history-snapshot',
   'queue-operation',
+  'atis-latch',
+  'cost-state',
+  'api-request-shape',
+  'api-request',
 ]);
 const silentExec = new Set(['item.started', 'item.updated', 'item.completed']);
-const silentApp = new Set(['thread/started', 'item/started', 'item/completed', 'item/agentMessage/delta']);
+const appServiceNotices = new Set(['configWarning', 'remoteControl/status/changed', 'account/rateLimits/updated']);
+const silentApp = new Set(['thread/status/changed', 'thread/started', 'item/started', 'item/completed', 'item/agentMessage/delta']);
 const sum = (a, b) =>
   Number.isSafeInteger(a) && Number.isSafeInteger(b) && Number.isSafeInteger(a + b) ? a + b : null;
 
@@ -100,6 +105,7 @@ function readEvents(lines, opts, complete, started, key, initialGaps = []) {
       problem('MISSING_RANGE', 'LIMIT_OR_INTERRUPTION');
       return;
     }
+    if (e.type === 'attachment' && ['date', 'session_context'].includes(e.attachment?.type)) return;
     if (e.type === 'assistant') sample(projectClaude(e));
     else if (!silentClaude.has(e.type) && e.type !== 'result') problem('UNSUPPORTED_SOURCE');
   }
@@ -142,6 +148,7 @@ function readEvents(lines, opts, complete, started, key, initialGaps = []) {
   }
   function consumeApp(e) {
     const p = e.params ?? {};
+    if (appServiceNotices.has(e.method) && !p.threadId && !p.thread && !p.turnId && !p.parentThreadId && !p.error) return;
     if (e.method === 'thread/started') {
       if (thread || p.thread?.id !== session) problem('MIXED_SESSION');
       else thread = session;
@@ -162,7 +169,7 @@ function readEvents(lines, opts, complete, started, key, initialGaps = []) {
       problem('MIXED_SESSION');
       return;
     }
-    if (!p.threadId && ['turn/started', 'turn/completed', 'thread/tokenUsage/updated'].includes(e.method)) {
+    if (!p.threadId && ['thread/status/changed', 'turn/started', 'turn/completed', 'thread/tokenUsage/updated'].includes(e.method)) {
       problem('MIXED_SESSION');
       return;
     }

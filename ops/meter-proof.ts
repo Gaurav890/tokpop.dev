@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { replayMetering } from '../packages/decision-contracts/src/meter';
 import usage from '../packages/decision-contracts/fixtures/v1/meter-replay.json';
+import { reviewCases } from '../lib/meter-review';
 import decisions from '../packages/decision-contracts/fixtures/v1/decision-vectors.json';
 
 const choice = {
@@ -39,6 +40,9 @@ const sources = [
   'lib/economic-release.ts',
   'db/release/history.json',
   'ops/drills/meter-pressure.ts',
+  'packages/usage-core/src/dedicated-readers.mjs',
+  'ops/drills/native-capture.mjs',
+  'lib/meter-review.ts',
 ];
 const files = Object.fromEntries(
   sources.map((s) => [
@@ -61,6 +65,7 @@ console.log(
       })),
       currency: original.currency,
       knownTokens: original.tokens,
+      blindReferenceCases: reviewCases().length,
       estimate: original.estimate.total,
       matched: original.actual.total,
       withheld: {
@@ -70,7 +75,8 @@ console.log(
       },
       release: 'pending',
       outstanding: [
-        'pinned-client capture',
+        'consented live-source clean, retry and interrupted captures',
+        'redacted finalized source windows',
         'blinded independent scoring',
         'hosted operating sign-off',
         'owner consent',

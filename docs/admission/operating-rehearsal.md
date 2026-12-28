@@ -16,6 +16,14 @@ Use the locked dependencies from the revision under review. For database drills 
 | `pnpm drill:pitr` | Starts an isolated cluster, makes a physical base backup, archives and encrypts its WAL, decrypts into a new cluster and recovers to a named restore point. On PostgreSQL 15 the rehearsal used three encrypted WAL segments, preserved the earlier marker, excluded the later commit and reapplied the post-backup withdrawal. The final local recovery phase took 496 ms. Keys and clusters are disposed of when the drill finishes. |
 | `pnpm build` followed by `pnpm drill:browser` | Runs a local web server and private synthetic sessions. An existing Chromium binary can be selected with `CHROMIUM_BIN`. Checks the dashboard entry, mobile layout, keyboard refresh, role-scoped billing and exports, a verified result and journaled revocation. Checkout stays disabled. |
 
+## Independent storage rehearsal
+
+Run `pnpm drill:pitr --off-service` with `TEST_POSTGRES_BIN` and a local Docker engine containing `postgres:18.7`. The fixture stores the encrypted base backup, WAL and erasure records on one disposable volume. A second volume holds the keys, archive inventory and current withdrawal watermark. After removing the original fixture storage, fresh readers recover both sets. The recovery verifies every ciphertext filename and digest, the exact migration revision, an unaffected tenant, the named restore boundary and replay of the later withdrawal twice. Removing the post-backup journal entries must block reopening.
+
+On the staging-based ninth delivery, three WAL segments recovered revision `0032_billing_event_retries`. The measured recovery point was 2.236 seconds before simulated loss. Restoring through withdrawal reconciliation took 5.712 seconds. Both volumes retained their copies immediately before day 35, expired them at the deadline and stayed empty on a repeated sweep using an advanced fixture clock. The earlier directory-only control recovered the same revision.
+
+The volumes share a local Docker engine. Real storage isolation, custody, wall-clock retention and a regional recovery objective still require operating evidence. The operating lead and a second reviewer should attach the same revision, incident timeline, storage evidence, observed recovery point, recovery time and erasure result to their usual private incident record and sign it there.
+
 ## Incident rehearsal and sign-off
 
 1. The incident lead records the fixture tenant, revision, start time and affected operations. Freeze new installations, purchases and publication. Preserve the last effective policy and eligible revocations. Record delayed or unknown decisions for operators.

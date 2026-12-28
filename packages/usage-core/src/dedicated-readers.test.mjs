@@ -74,6 +74,28 @@ it('reads only new bytes, deduplicates sealed requests, retains retries and cach
   for (const value of [session, model, 'sensitive body', 'private-message', dir])
     expect(JSON.stringify(result)).not.toContain(value);
 });
+it('ignores pinned session metadata, including its cost summary, and flags unknown attachment types', async () => {
+  const rows = [
+    { type: 'atis-latch', atis: 'private' },
+    { type: 'attachment', attachment: { type: 'date', text: 'private' } },
+    { type: 'attachment', attachment: { type: 'session_context', text: 'private' } },
+    { type: 'cost-state', totalCostUSD: 9999, modelUsage: { sensitive: true } },
+    { type: 'api-request', request: 'private' },
+    { type: 'api-request-shape', shape: 'private' },
+    claude('sealed'),
+  ];
+  const complete = await replay('claude-session-v1', rows);
+  expect(complete.coverage).toBe('complete');
+  expect(complete.events).toHaveLength(1);
+  expect(JSON.stringify(complete)).not.toMatch(/sensitive|private|9999/);
+  const future = await replay('claude-session-v1', [...rows, { type: 'attachment', attachment: { type: 'new' } }]);
+  expect(future.gap_codes).toContain('UNSUPPORTED_SOURCE');
+  const retry = await replay('claude-session-v1', [...rows, { type: 'system', subtype: 'api_error', error: 'private' }]);
+  expect(retry.gap_codes).toEqual(['MISSING_RANGE']);
+  expect(retry.coverage).toBe('partial');
+  const mixed = await replay('claude-session-v1', [...rows, { type: 'cost-state', sessionId: 'other' }]);
+  expect(mixed.events).toEqual([]);
+});
 it('marks missing write tiers, children and plan limits partial and suppresses mixed sessions', async () => {
   const r = await replay('claude-session-v1', [
     claude('one', { cache_creation: undefined }),
@@ -168,6 +190,17 @@ it('subtracts only a bound cumulative start vector and handles missing starts an
   const reset = await replay('app-server-v2', appRows(3), { baseline });
   expect(reset.gap_codes).toContain('SOURCE_RESET');
   expect(reset.events).toHaveLength(0);
+});
+it('keeps native service notices out of usage while preserving scoped warnings, child and foreign threads',async()=>{
+  const baseline={uncached_input:0,cache_read:0,output:0,cache_write_5m:0,cache_write_1h:0,reasoning:0};
+  const pre=['configWarning','remoteControl/status/changed','account/rateLimits/updated'].map(method=>({method,params:{}}));
+  const input=appRows(12),status={method:'thread/status/changed',params:{threadId:session}};
+  const clean=await replay('app-server-v2',[...pre,input[0],status,...input.slice(1)],{baseline});
+  expect(clean.coverage).toBe('complete');
+  const warning=await replay('app-server-v2',[...input,{method:'warning',params:{threadId:session,message:'private'}}],{baseline});
+  expect(warning.gap_codes).toContain('UNSUPPORTED_SOURCE');expect(JSON.stringify(warning)).not.toContain('private');
+  const foreign=await replay('app-server-v2',[...input,{method:'account/rateLimits/updated',params:{threadId:'other'}}],{baseline});
+  expect(foreign.events).toHaveLength(0);
 });
 it('rejects unknown models, oversized scopes, replacement files and an incomplete start boundary', async () => {
   await expect(openDedicatedSource(options('exec-json-v1', { catalog: [] }))).rejects.toThrow(

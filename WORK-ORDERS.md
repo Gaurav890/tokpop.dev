@@ -208,6 +208,22 @@ Started from staging `90958e2`. This delivery uses synthetic accounts and dispos
 | Metering load | At 250 events/s for 30 minutes, 60 streams submitted 4,500 acknowledged batches. Both tenants stored 225,000 events. Admission p95 was 17 ms. A follow-up smoke test on the final schema passed with 2,000 events and eight admission checks. |
 | Metering evidence | `pnpm proof:meter` checked 11 inputs, 270,000 observed tokens and USD 0.72 in synthetic estimated charges. With price and proof inputs withheld, the report returned unknown proof and no amount. |
 
+## Ninth delivery
+
+Started from staging `89d847e`. Hosted canaries and release activation remain pending.
+
+- [ ] D25 — An isolated archive rehearsal now restores from independent local storage for ciphertext and recovery material. The original database storage is discarded. Independent operating sign-off and evidence from the actual off-service backup system remain open.
+- [ ] D26 — Offline intake and aggregate reporting cover explicit acceptance, withdrawal, a measured baseline, 14 days and 20 changes, prospective blocks, support time and trust stops. Participant acceptance, a measured cohort and written customer feedback remain open. [Pilot report](docs/admission/preview-pilot.md)
+- [ ] M12 — Nine native client scenarios passed locally on two exact pins and three interfaces. The ten-case blind packet exercises matched, withheld and incomplete evidence. Independent scoring, consented live client evidence, authorized financial windows and D25 sign-off remain open. [Release evidence](docs/metering/release-evidence.md)
+
+### Ninth-delivery verification
+
+- [x] D25 recovered migration `0032_billing_event_retries` from three encrypted WAL segments after primary storage loss. Recovery point age was 2.236 seconds and recovery took 5.712 seconds. Incomplete withdrawals blocked reopening. A simulated 35-day clock expired the archive and recovery material in separate volumes.
+- [x] D26 private worksheets and the aggregate report ran end to end with fixtures. Regressions cover consent withdrawal, the elapsed-day and volume thresholds, incomplete evidence, timing, objections and the first twenty customer reviews.
+- [x] M12 matched observed token integers across all complete native records. All interruptions withheld the total. Neither client emitted a billed amount into the reader output. The blind scoring rehearsal matched ten fixed judgements. The two synthetic final financial windows balanced independently, totaling USD 0.69 against a USD 0.72 estimate.
+- [x] All 423 application and package tests passed across 81 files with one optional restricted CSV test skipped. All 20 route checks passed, including the discovery sentinel. Each PostgreSQL version (15.14 and 18.7) passed all 68 integration tests. The logical restore, directory-only physical restore, migration snapshot check, type checking, packaged CLI smoke test and optimized build passed. The private receipt browser rehearsal passed. Lint reported one existing navigation warning in privacy settings.
+- [ ] The operating lead and an independent reviewer still need to sign D25 using the actual backup service. D26 still needs a consenting cohort. M12 still needs an independent review, live sources and authorized financial evidence. Hosted canaries remain deferred.
+
 ## Work order dependencies
 
 | Order | Deliverable | Prerequisites |

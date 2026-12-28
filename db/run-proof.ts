@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
+import { finalMergeTimeSql } from './coverage-observations';
 import { getDatabase } from './client';
 import { context } from './tenant-authority';
 import { enrollment } from './repository-preview';
@@ -10,6 +11,7 @@ import {
   proofTree,
   sameInputs,
   trustedChecks,
+  workflowProofVersion,
   issuerKey,
   type Check,
   type RunContract,
@@ -44,6 +46,7 @@ type Delivery = {
   tested: string;
   tree: string;
   workflow: string | null;
+  workflow_attempt?: number | null;
 };
 type Run = {
   run_id: string;
@@ -52,6 +55,7 @@ type Run = {
   delivery: Delivery | null;
   durability: string;
   snapshot: RunContract;
+  proof_version: number;
   repository_epoch: number;
   state: string;
 };
@@ -79,7 +83,7 @@ async function durability(tx: PoolClient, k: Scope, r: Run, delivery: Delivery) 
   const end = new Date(Date.parse(delivery.landed_at) + 30 * day);
   const h = await history(tx, k, new Date(delivery.observed_at), new Date());
   const rows = await tx.query(
-    `SELECT l.record->'merges'->0->>'time' AS merged,l.observed_at,c->'after'->'artifact' AS artifact
+    `SELECT ${finalMergeTimeSql} AS merged,l.observed_at,c->'after'->'artifact' AS artifact
     FROM landed_changes l,jsonb_array_elements(l.record->'changes') AS c WHERE tenant_id=$1 AND repository=$2 AND generation=$3 AND epoch=$4
     AND l.observed_at>$5 AND c->>'importer'=$6 AND c->'before'->'artifact' IS NOT NULL AND c->'before'->'artifact'=$7::jsonb
     AND (c->'after'->'artifact') IS DISTINCT FROM (c->'before'->'artifact') ORDER BY observed_at`,
@@ -106,11 +110,12 @@ async function durability(tx: PoolClient, k: Scope, r: Run, delivery: Delivery) 
 }
 async function rememberCheck(tx: PoolClient, tenant: string, run: string, c: Check) {
   const result = await tx.query(
-    `INSERT INTO assertion_checks(tenant_id,run_id,provider_id,tested_oid,concluded_at,conclusion,suite,workflow_run) VALUES($1,$2,$3,$4,$5,$6,$7,$8)
-    ON CONFLICT(tenant_id,run_id,provider_id) DO UPDATE SET provider_id=excluded.provider_id WHERE
+    `INSERT INTO assertion_checks(tenant_id,run_id,provider_id,tested_oid,concluded_at,conclusion,suite,workflow_run,workflow_attempt) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
+    ON CONFLICT(tenant_id,run_id,provider_id) DO UPDATE SET workflow_attempt=excluded.workflow_attempt WHERE
+    (assertion_checks.workflow_attempt IS NULL OR assertion_checks.workflow_attempt=excluded.workflow_attempt) AND
     (assertion_checks.tested_oid,assertion_checks.concluded_at,assertion_checks.conclusion,assertion_checks.suite,assertion_checks.workflow_run) IS NOT DISTINCT FROM
     (excluded.tested_oid,excluded.concluded_at,excluded.conclusion,excluded.suite,excluded.workflow_run)`,
-    [tenant, run, c.id, c.head, c.at, c.conclusion, c.suite, c.workflow],
+    [tenant, run, c.id, c.head, c.at, c.conclusion, c.suite, c.workflow, c.attempt],
   );
   if (!result.rowCount) reject(409, 'CHECK_CHANGED');
 }
@@ -172,14 +177,12 @@ async function evaluate(tx: PoolClient, r: Run, e: Enrollment, repo: ProofRepo) 
     if (!record.merges?.length || missing.includes(record.reason ?? ''))
       return save('unknown', 'AMBIGUOUS_LINEAGE');
     final = landed.landed_oid;
-    merged = record.merges
-      .map((p) => p.time)
-      .sort()
-      .at(-1)!;
+    const mergeTimes = record.merges.map((p) => p.time).sort((a, b) => Date.parse(a) - Date.parse(b));
+    merged = mergeTimes.at(-1)!;
     const protectedAt = (
       await tx.query(
         'SELECT rule,checked_at FROM coverage_rules WHERE tenant_id=$1 AND repository=$2 AND generation=$3 AND observed_at<=$4 ORDER BY observed_at DESC,id DESC LIMIT 1',
-        [...keys, record.merges.map((p) => p.time).sort()[0]],
+        [...keys, mergeTimes[0]],
       )
     ).rows[0];
     if (
@@ -242,7 +245,14 @@ async function evaluate(tx: PoolClient, r: Run, e: Enrollment, repo: ProofRepo) 
     // A final-tree rerun always supersedes a result on a remapped PR commit.
     if (head === final && (proofs.length || unsettled)) break;
   }
-  const sorted = proofs.sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || Number(b.id) - Number(a.id));
+  // Provider times can tie to the second. Within one workflow run the attempt number is authoritative.
+  const latest = new Map<string, number>();
+  for (const c of proofs) {
+    if (c.workflow && c.attempt) latest.set(c.workflow, Math.max(c.attempt, latest.get(c.workflow) ?? 0));
+  }
+  const sorted = proofs
+    .filter((c) => !c.workflow || c.attempt === latest.get(c.workflow))
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || Number(b.id) - Number(a.id));
   const check = sorted[0];
   if (!landed && expired)
     return h.current ? save('no_delivery', 'UNMERGED_AT_DEADLINE') : save('unknown', 'INCOMPLETE_HISTORY');
@@ -264,6 +274,7 @@ async function evaluate(tx: PoolClient, r: Run, e: Enrollment, repo: ProofRepo) 
       tested: check.head,
       tree: tree.oid,
       workflow: check.workflow,
+      workflow_attempt: check.attempt,
     });
   return save(
     outcome,
@@ -304,11 +315,22 @@ export async function workRunProof(
       await tx.query<Run>(
         'SELECT s.*,r.state' +
           scope +
-          ` AND s.run_id IS NOT NULL AND ($3::uuid IS NOT NULL OR s.due_at<=clock_timestamp()) ORDER BY s.due_at,s.run_id LIMIT 1 FOR SHARE OF r,g,d,ir,i,a,owner`,
-        [tenant, repository, run ?? null],
+          ` AND s.run_id IS NOT NULL AND ($3::uuid IS NOT NULL OR s.due_at<=clock_timestamp()
+            OR (s.proof_version<$4 AND s.snapshot->'definition'->>'kind'='workflow')) ORDER BY s.due_at,s.run_id LIMIT 1 FOR SHARE OF r,g,d,ir,i,a,owner`,
+        [tenant, repository, run ?? null, workflowProofVersion],
       )
     ).rows[0];
     if (!r) return { state: 'idle' };
+    if (r.snapshot.definition.kind === 'workflow' && r.proof_version < workflowProofVersion) {
+      await tx.query(
+        `UPDATE run_assertions SET proof_version=$3,outcome='unknown',reason='WORKFLOW_RECHECK_REQUIRED',
+          delivery=null,durability='unknown' WHERE tenant_id=$1 AND run_id=$2`,
+        [tenant, r.run_id, workflowProofVersion],
+      );
+      r.outcome = 'unknown';
+      r.delivery = null;
+      r.durability = 'unknown';
+    }
     try {
       const repo = await connect(e.installation, repository, r.snapshot.definition.kind === 'workflow');
       if (repo.owner !== tenant) reject(403, 'INVALID_SCOPE');

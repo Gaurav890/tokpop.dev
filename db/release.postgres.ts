@@ -2505,3 +2505,145 @@ it('preserves the proof window across delayed observation and keeps switches and
   );
   expect(await work()).toMatchObject({ outcome: 'switched' });
 });
+
+it('requires a check on the delivered tree when a pull request workflow reports its branch head', async () => {
+  const { f, tick, provider, work, view } = await assertionRunFixture(true);
+  const final = f.commit(31, [f.base], ['approved-parser']);
+  await closeFixturePull(f, 7, final);
+  f.state.tip = final;
+  await tick();
+  provider.state.workflowHead = final;
+  provider.receipt(81, final, '', 'success', {}, { run: 101, event: 'pull_request' });
+  expect(await work()).toMatchObject({ outcome: 'unknown' });
+  expect((await view()).checks).toEqual([]);
+
+  provider.receipt(82, final, '', 'success', {}, { run: 102, event: 'push' });
+  expect(await work()).toMatchObject({ outcome: 'verified' });
+  expect(await view()).toMatchObject({
+    delivery: { tested: final, check: '82' },
+    checks: [{ provider_id: '82' }],
+  });
+});
+
+it('records both workflow attempts and resolves a successful retry on the final commit', async () => {
+  const { f, tick, provider, work, view } = await assertionRunFixture(true);
+  const final = f.commit(31, [f.base], ['approved-parser']);
+  await closeFixturePull(f, 7, final);
+  f.state.tip = final;
+  await tick();
+  provider.state.workflowHead = final;
+  const completed_at = new Date().toISOString();
+  provider.receipt(91, final, '', 'failure', { completed_at }, { attempt: 1, event: 'push' });
+  expect(await work()).toMatchObject({ outcome: 'assertion_failed' });
+  provider.receipt(92, final, '', 'success', { completed_at }, { attempt: 2, event: 'push' });
+  expect(await work()).toMatchObject({ outcome: 'verified' });
+  expect(await view()).toMatchObject({
+    delivery: { check: '92', workflow: '88', workflow_attempt: 2 },
+    checks: [
+      { provider_id: '91', workflow_attempt: 1, conclusion: 'fail' },
+      { provider_id: '92', workflow_attempt: 2, conclusion: 'pass' },
+    ],
+  });
+});
+
+it('rechecks a cached workflow delivery before serving it or waiting for its next scheduled scan', async () => {
+  const { f, tick, provider, work, view, run } = await assertionRunFixture(true);
+  const final = f.commit(31, [f.base], ['approved-parser']);
+  await closeFixturePull(f, 7, final);
+  f.state.tip = final;
+  await tick();
+  provider.state.workflowHead = final;
+  provider.receipt(93, final, '', 'success', {}, { run: 101, event: 'push' });
+  expect(await work()).toMatchObject({ outcome: 'verified' });
+
+  await pool.query(
+    "UPDATE run_assertions SET proof_version=1,durability='retained_30d',due_at=now()+interval '30 days' WHERE run_id=$1",
+    [run],
+  );
+  await pool.query('UPDATE assertion_checks SET workflow_attempt=null WHERE run_id=$1', [run]);
+  expect(await view()).toMatchObject({
+    outcome: 'unknown', reason: 'WORKFLOW_RECHECK_REQUIRED', delivery: null, durability: 'unknown',
+    checks: [{ provider_id: '93', conclusion: 'unknown' }],
+  });
+  const { workRunProof } = await import('./run-proof');
+  provider.state.permission = false;
+  expect(await workRunProof('77', '90', undefined, provider.connect)).toMatchObject({ state: 'deferred' });
+  expect(await view()).toMatchObject({ outcome: 'unknown', delivery: null, durability: 'unknown' });
+
+  provider.state.permission = true;
+  expect(await work()).toMatchObject({ outcome: 'verified' });
+  expect(await view()).toMatchObject({
+    delivery: { check: '93', workflow_attempt: 1 },
+    checks: [{ provider_id: '93', conclusion: 'pass', workflow_attempt: 1 }],
+  });
+});
+
+it('reports a coalesced queue landing on the final UTC date regardless of pull-number order', async () => {
+  vi.stubEnv('TOKPOP_COVERAGE', '1');
+  const f = await stageAdmissionFixture();
+  f.pull(7, f.allowed);
+  await f.stage();
+  await startReconciliation(f);
+  const { organizationCoverage } = await import('./coverage');
+  const { currentPull, previewDiff } = await import('../lib/preview-github');
+  const change = (await previewDiff(f.repo, f.e, (await currentPull(f.repo, f.e, 7))!)).changes[0];
+  const midnight = new Date();
+  midnight.setUTCHours(0, 0, 0, 0);
+  const before = new Date(Number(midnight) - 1000), after = new Date(Number(midnight) + 1000);
+  const merges = [
+    { number: 7, head: f.oid(71), merge: f.oid(73), time: before.toISOString() },
+    { number: 8, head: f.oid(72), merge: f.oid(74), time: after.toISOString() },
+  ];
+  for (const [i, members] of [merges, [...merges].reverse()].entries()) {
+    await pool.query(
+      "INSERT INTO landed_changes(tenant_id,repository,generation,epoch,landed_oid,before_oid,outcome,record,observed_at) VALUES('77','90',1,1,$1,$2,'admitted',$3,$4)",
+      [f.oid(80 + i), f.base, { merges: members, changes: [change], issues: [], inventory_complete: true }, after],
+    );
+  }
+  const report = (date: Date) => {
+    const day = date.toISOString().slice(0, 10);
+    return organizationCoverage(f.owner, '77', { repository: '90', from: day, to: day });
+  };
+  expect(await report(before)).toMatchObject({ admitted: 0, total: 0, changes: [] });
+  const current = await report(after);
+  expect(current).toMatchObject({ admitted: 2, total: 2 });
+  expect(current.changes.map((c) => new Date(c.event_at).toISOString())).toEqual([
+    after.toISOString(),
+    after.toISOString(),
+  ]);
+});
+
+it('uses the final queue merge time for reversals at the 30-day boundary', async () => {
+  const { f, tick, provider, work, run, external } = await assertionRunFixture();
+  const final = f.commit(31, [f.base], ['approved-parser']);
+  await closeFixturePull(f, 7, final);
+  f.state.tip = final;
+  await tick();
+  provider.receipt(81, final, external);
+  expect(await work()).toMatchObject({ outcome: 'verified' });
+
+  const deliveredAt = Date.now() - 31 * 86400000;
+  const cutoff = deliveredAt + 30 * 86400000;
+  await pool.query(
+    "UPDATE run_assertions SET delivery=jsonb_set(delivery,'{landed_at}',to_jsonb($2::text)) WHERE run_id=$1",
+    [run, new Date(deliveredAt).toISOString()],
+  );
+  const reversal = f.commit(32, [final], []);
+  f.state.tip = reversal;
+  await tick();
+  const members = [
+    { number: 8, head: f.oid(71), merge: f.oid(72), time: new Date(cutoff - 1000).toISOString() },
+    { number: 9, head: f.oid(73), merge: reversal, time: new Date(cutoff + 1000).toISOString() },
+  ];
+  await pool.query(
+    "UPDATE landed_changes SET record=jsonb_set(record,'{merges}',$2::jsonb) WHERE landed_oid=$1",
+    [reversal, JSON.stringify(members)],
+  );
+  expect(await work()).toMatchObject({ outcome: 'verified', durability: 'retained_30d' });
+  members[1].time = new Date(cutoff).toISOString();
+  await pool.query(
+    "UPDATE landed_changes SET record=jsonb_set(record,'{merges}',$2::jsonb) WHERE landed_oid=$1",
+    [reversal, JSON.stringify(members)],
+  );
+  expect(await work()).toMatchObject({ outcome: 'verified', durability: 'reversed' });
+});

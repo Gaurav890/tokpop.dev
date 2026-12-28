@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { finalMergeTimeSql } from './coverage-observations';
 import { getDatabase } from './client';
 import { context, audit } from './tenant-authority';
 import { member } from './repository-setup';
@@ -54,7 +55,7 @@ const scopes = `WITH scopes AS (
 )`;
 const units = `, expanded AS (
  SELECT s.repository,s.target,l.epoch,l.landed_oid,l.outcome,l.record,l.observed_at,
- coalesce((l.record->'merges'->0->>'time')::timestamptz,l.observed_at) AS event_at,v.c,
+ coalesce(${finalMergeTimeSql},l.observed_at) AS event_at,v.c,
  l.record->'measurements'->(v.idx::integer-1) AS m,
  ar.proof->'items'->(v.idx::integer-1) AS item,rv.minutes
  FROM scopes s JOIN landed_changes l USING(tenant_id,repository,generation)

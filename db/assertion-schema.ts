@@ -47,6 +47,7 @@ export const runAssertions = pgTable(
     epoch: integer('repository_epoch').notNull(),
     target: text('target').notNull(),
     contract: jsonb('snapshot').notNull(),
+    proofVersion: integer('proof_version').notNull().default(1),
     anchor: time('anchor_at').notNull(),
     state: text('outcome').notNull().default('pending'),
     reason: text('reason').notNull().default('AWAITING_PROOF'),
@@ -75,6 +76,7 @@ export const assertionChecks = pgTable(
     conclusion: text('conclusion').notNull(),
     suite: text('suite').notNull(),
     workflow: text('workflow_run'),
+    workflowAttempt: integer('workflow_attempt'),
   },
   (t) => [
     primaryKey({ columns: [t.tenant, t.run, t.id] }),

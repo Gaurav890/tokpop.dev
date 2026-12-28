@@ -171,9 +171,15 @@ The sixth delivery was committed as `caf8af0` and pushed to staging. All four CI
 | Regression | 393 application and package tests passed across 72 files. A separate run passed all 19 route tests, including the discovery sentinel. All 49 integration tests passed on each of PostgreSQL 15 and 18. Both fresh and legacy layouts reached `0025_trusted_run_assertions`. |
 | Build and interface | TypeScript, Drizzle snapshots, the standalone CLI installation smoke test and the optimized Next.js build passed. Lint reported one existing navigation warning in privacy settings. Chromium checked private owner and reviewer flows, anonymous and cross-tenant denial, filters, review measurements and delivery proof at 390px and 1280px. |
 
-The clean public checkout passed 391 application and package tests and all 19 route tests. Two additional CSV checks require the custodian’s restricted fixture. The database suite passed all 49 tests on both PostgreSQL 15.14 and 18.7. The dependency audit, type check, migration snapshot check, standalone client smoke test and application build passed. Lint reported the existing navigation warning in privacy settings.
+### PR #41 review fixes
 
-The D22 and M07 collaboration branch is based on the sixth delivery, `caf8af0`. Hosted staging verification for this delivery is pending. The coverage, run-proof and optional Actions-read gates default to zero.
+- [x] M07 uses the registered workflow's push or merge-queue revision. A pull-request head alone leaves delivery unverified. A previously cached workflow claim returns to unknown until the worker checks it again.
+- [x] M07 records the GitHub job's own run attempt and preserves failed checks alongside successful retries, including attempts with equal completion timestamps.
+- [x] D22 dates a coalesced landing by its last member merge. M07 uses the same timestamp when checking reversals against the 30-day deadline.
+- [x] Five database regressions cover PR merge trees, workflow retries, cached claims, midnight UTC and the durability deadline. All 54 integration tests passed on both PostgreSQL 15.14 and 18.7. Fresh and legacy layouts reached `0026_assertion_workflow_attempts`.
+- [x] The clean public checkout passed 391 application and package tests, all 19 route tests, the production dependency audit, type checking, migration snapshot checks, the standalone client smoke test and the optimized application build. Two additional CSV checks require the restricted fixture. Lint reported one existing navigation warning in privacy settings.
+
+The coverage, run-proof and optional Actions-read gates default to zero. The staging release checklist and deployment evidence are tracked on [PR #41](https://github.com/Gaurav890/tokpop.dev/pull/41).
 
 ## Remaining work
 

@@ -183,6 +183,13 @@
       "when": 1798398425657,
       "tag": "0025_trusted_run_assertions",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798433576053,
+      "tag": "0026_assertion_workflow_attempts",
+      "breakpoints": true
     }
   ]
 }

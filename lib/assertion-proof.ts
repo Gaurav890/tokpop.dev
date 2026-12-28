@@ -62,6 +62,7 @@ export type Check = {
   head: string;
   suite: string;
   workflow: string | null;
+  attempt: number | null;
   at: string;
   conclusion: 'pass' | 'fail' | 'unknown';
 };
@@ -151,55 +152,58 @@ const id = (n: unknown) => (numeric.safeParse(String(n)).success ? String(n) : n
 function completeList(rows: unknown, count: unknown): rows is unknown[] {
   return Array.isArray(rows) && Number.isSafeInteger(count) && count === rows.length && rows.length <= 100;
 }
+export const workflowProofVersion = 2;
+type WorkflowJob = { run: string; attempt: number };
 async function workflowCheck(
   repo: ProofRepo,
   repository: string,
   head: string,
-  c: { id: number; check_suite: { id: number }; conclusion: string },
+  c: { id: number; check_suite: { id: number }; conclusion: string; details_url?: string },
   d: Extract<Declaration, { kind: 'workflow' }>,
-) {
-  const result = await repo.read(
-    '/actions/workflows/' + d.workflow_id + '/runs?head_sha=' + head + '&per_page=100',
-  );
-  if (!completeList(result.workflow_runs, result.total_count)) return null;
-  const runs = result.workflow_runs.filter(
-    (r: { check_suite_id: number }) => id(r.check_suite_id) === id(c.check_suite.id),
-  );
-  if (runs.length !== 1 || !id(runs[0].id)) return null;
-  const w = await repo.read('/actions/runs/' + runs[0].id);
+): Promise<WorkflowJob | 'unattributed' | null> {
+  // Treat the link only as a source of numeric IDs. GitHub supplies the job and its backlink independently.
+  const prefix = 'https://github.com/' + repo.name + '/actions/runs/';
+  const link = c.details_url?.startsWith(prefix)
+    ? /^([1-9]\d*)\/job\/([1-9]\d*)\/?(?:\?[^#]*)?$/.exec(c.details_url.slice(prefix.length))
+    : null;
+  const jobId = id(link?.[2] ?? c.id);
+  if (!jobId) return null;
+  const job = await repo.read('/actions/jobs/' + jobId);
+  const run = id(job.run_id), attempt = id(job.run_attempt);
   if (
-    id(w.id) !== id(runs[0].id) ||
-    id(w.workflow_id) !== d.workflow_id ||
-    w.path !== d.workflow_path ||
-    w.head_sha !== head ||
-    id(w.repository?.id) !== repository ||
-    id(w.check_suite_id) !== id(c.check_suite.id) ||
-    !['push', 'pull_request', 'merge_group'].includes(w.event) ||
-    w.status !== 'completed' ||
-    !id(w.run_attempt)
+    id(job.id) !== jobId ||
+    !run ||
+    !attempt ||
+    Number(attempt) > 2147483647 ||
+    (link && link[1] !== run) ||
+    job.name !== d.check ||
+    job.head_sha !== head ||
+    job.check_run_url !== 'https://api.github.com/repos/' + repo.name + '/check-runs/' + c.id
   )
     return null;
-  const jobs = await repo.read('/actions/runs/' + w.id + '/attempts/' + w.run_attempt + '/jobs?per_page=100');
-  if (!completeList(jobs.jobs, jobs.total_count)) return null;
-  const expected = 'https://api.github.com/repos/' + repo.name + '/check-runs/' + c.id;
-  const matches = jobs.jobs.filter(
-    (j: { name: string; check_run_url: string; head_sha: string; run_id: number; status: string }) =>
-      j.name === d.check &&
-      j.check_run_url === expected &&
-      j.head_sha === head &&
-      id(j.run_id) === id(w.id) &&
-      j.status === 'completed',
-  );
-  if (matches.length !== 1 || !Array.isArray(matches[0].steps)) return null;
-  const steps = matches[0].steps.filter((s: { name: string }) => s.name === d.step);
+
+  const w = await repo.read('/actions/runs/' + run + '/attempts/' + attempt);
+  if (
+    id(w.id) !== run ||
+    id(w.run_attempt) !== attempt ||
+    w.head_sha !== head ||
+    id(w.repository?.id) !== repository ||
+    id(w.check_suite_id) !== id(c.check_suite.id)
+  )
+    return null;
+  if (id(w.workflow_id) !== d.workflow_id || w.path !== d.workflow_path) return 'unattributed';
+  // A pull_request job reports the PR head even when its checkout is a temporary merge tree.
+  if (!['push', 'merge_group'].includes(w.event)) return 'unattributed';
+  if (w.status !== 'completed' || job.status !== 'completed' || !Array.isArray(job.steps)) return null;
+  const steps = job.steps.filter((step: { name: string }) => step.name === d.step);
   if (
     steps.length !== 1 ||
     steps[0].status !== 'completed' ||
-    steps[0].conclusion !== matches[0].conclusion ||
-    steps[0].conclusion !== c.conclusion
+    steps[0].conclusion !== job.conclusion ||
+    job.conclusion !== c.conclusion
   )
     return null;
-  return String(w.id);
+  return { run, attempt: Number(attempt) };
 }
 export async function trustedChecks(
   repo: ProofRepo,
@@ -233,7 +237,10 @@ export async function trustedChecks(
       id(suite.repository?.id) !== repository
     )
       continue;
+    const workflow = d.kind === 'workflow' ? await workflowCheck(repo, repository, head, c, d) : null;
+    if (workflow === 'unattributed') continue;
     if (
+      (d.kind === 'workflow' && !workflow) ||
       c.status !== 'completed' ||
       !Number.isFinite(Date.parse(c.completed_at)) ||
       Date.parse(c.completed_at) > Date.now() + 1000
@@ -241,16 +248,12 @@ export async function trustedChecks(
       incomplete = true;
       continue;
     }
-    const workflow = d.kind === 'workflow' ? await workflowCheck(repo, repository, head, c, d) : null;
-    if (d.kind === 'workflow' && !workflow) {
-      incomplete = true;
-      continue;
-    }
     const conclusion = c.conclusion === 'success' ? 'pass' : c.conclusion === 'failure' ? 'fail' : 'unknown';
     checks.push({
       id: String(c.id),
       suite: String(suite.id),
-      workflow,
+      workflow: workflow?.run ?? null,
+      attempt: workflow?.attempt ?? null,
       head,
       at: new Date(c.completed_at).toISOString(),
       conclusion,

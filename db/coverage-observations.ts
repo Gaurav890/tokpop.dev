@@ -4,6 +4,10 @@ import { ruleFresh } from '../lib/repository-rules';
 import type { DependencyChange } from '../packages/decision-contracts/src/decision';
 import { canonicalJson } from '../packages/decision-contracts/src/shared';
 
+// A landed_changes row (l) can contain several PRs ordered by number.
+export const finalMergeTimeSql =
+  "(SELECT max((m->>'time')::timestamptz) FROM jsonb_array_elements(l.record->'merges') m)";
+
 const keys = (e: Enrollment) => [e.tenant, e.repository, e.repositoryEpoch ?? e.generation];
 type Item = { result: string; reasons: string[]; task?: string | null };
 export async function observeProposal(
@@ -84,7 +88,7 @@ export async function measureLanding(
       [...k, prs.map((p) => p.number)],
     )
   ).rows;
-  const merge = prs.map((p) => p.time).sort()[0];
+  const merge = prs.map((p) => p.time).sort((a, b) => Date.parse(a) - Date.parse(b))[0];
   const snapshot = merge
     ? (
         await tx.query(

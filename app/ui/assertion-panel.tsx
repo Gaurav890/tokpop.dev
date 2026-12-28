@@ -94,7 +94,9 @@ export function AssertionPanel({ endpoint, owner }: { endpoint: string; owner: b
           ))}
           {proof.checks.map((c) => (
             <p key={c.provider_id}>
-              Check {c.provider_id} · {c.conclusion} · {new Date(c.concluded_at).toISOString()} ·{' '}
+              Check {c.provider_id}
+              {c.workflow_attempt != null && ` · Attempt ${c.workflow_attempt}`} · {c.conclusion} ·{' '}
+              {new Date(c.concluded_at).toISOString()} ·{' '}
               <code>{c.tested_oid.slice(0, 12)}</code>
             </p>
           ))}

@@ -27,12 +27,14 @@ type Receipt = {
   conclusion: string;
   completed_at: string;
   external_id: string;
+  details_url?: string;
 };
 export function assertionFixture(base: ProofRepo) {
   const checks = new Map<number, Receipt>(),
     changedTests = new Set<string>(),
     fileBlobs = new Map<string, Buffer>(),
     aliases = new Map<string, string>();
+  const jobs = new Map<number, { check: number; run: number; attempt: number; event: string }>();
   const state = {
     definition: { ...assertionDeclaration } as Declaration,
     step: 'Run quoted case',
@@ -81,36 +83,39 @@ export function assertionFixture(base: ProofRepo) {
         const c = [...checks.values()].find((c) => c.check_suite.id === Number(last))!;
         return { id: Number(last), app: c.app, repository: { id: 90 }, head_sha: c.head_sha };
       }
-      const check = [...checks.values()].at(-1);
-      if (path.includes('/actions/workflows/') && check)
-        return { total_count: 1, workflow_runs: [{ id: 88, check_suite_id: check.check_suite.id }] };
-      if (path === '/actions/runs/88' && check)
+      if (path.startsWith('/actions/jobs/')) {
+        const job = jobs.get(Number(last));
+        const c = job && checks.get(job.check);
+        if (!job || !c) throw new ServiceError(403, 'INSTALLATION_UNVERIFIED');
         return {
-          id: 88,
+          id: Number(last),
+          run_id: job.run,
+          run_attempt: job.attempt,
+          name: c.name,
+          head_sha: c.head_sha,
+          status: c.status,
+          conclusion: c.conclusion,
+          check_run_url: 'https://api.github.com/repos/' + base.name + '/check-runs/' + c.id,
+          steps: [{ name: state.step, status: c.status, conclusion: c.conclusion }],
+        };
+      }
+      if (parts[1] === 'actions' && parts[2] === 'runs' && parts[4] === 'attempts') {
+        const job = [...jobs.values()].find(
+          (j) => checks.has(j.check) && j.run === Number(parts[3]) && j.attempt === Number(parts[5]),
+        );
+        if (!job) throw new ServiceError(403, 'INSTALLATION_UNVERIFIED');
+        return {
+          id: job.run,
+          run_attempt: job.attempt,
+          event: job.event,
           workflow_id: state.workflowId,
           path: state.workflowPath,
           head_sha: state.workflowHead,
           repository: { id: state.workflowRepo },
-          check_suite_id: check.check_suite.id,
-          event: 'merge_group',
+          check_suite_id: checks.get(job.check)!.check_suite.id,
           status: 'completed',
-          run_attempt: 1,
         };
-      if (path.startsWith('/actions/runs/88/attempts/1/jobs?') && check)
-        return {
-          total_count: 1,
-          jobs: [
-            {
-              name: check.name,
-              check_run_url: 'https://api.github.com/repos/' + base.name + '/check-runs/' + check.id,
-              head_sha: check.head_sha,
-              run_id: 88,
-              status: 'completed',
-              conclusion: check.conclusion,
-              steps: [{ name: state.step, status: 'completed', conclusion: check.conclusion }],
-            },
-          ],
-        };
+      }
       return base.read(path);
     },
   };
@@ -120,13 +125,17 @@ export function assertionFixture(base: ProofRepo) {
     external: string,
     conclusion = 'success',
     extra: Partial<Receipt> = {},
+    workflow: { run?: number; attempt?: number; event?: string } = {},
   ) {
+    const jobId = id + 10000, run = workflow.run ?? 88;
+    jobs.set(jobId, { check: id, run, attempt: workflow.attempt ?? 1, event: workflow.event ?? 'merge_group' });
     checks.set(id, {
       id,
       name: state.definition.check,
       app: { id: Number(state.definition.app) },
       head_sha: head,
-      check_suite: { id: id + 1000 },
+      check_suite: { id: (state.definition.kind === 'workflow' ? run : id) + 1000 },
+      details_url: 'https://github.com/' + base.name + '/actions/runs/' + run + '/job/' + jobId,
       status: 'completed',
       conclusion,
       completed_at: new Date().toISOString(),

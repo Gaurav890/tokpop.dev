@@ -7,7 +7,14 @@ import { workerScope } from './admission';
 import { audit } from './tenant-authority';
 import type { GitHubSession } from '../lib/auth';
 import { assertionRepository } from '../lib/staging-github';
-import { readRegistration, issuerKey, proofTree, sameInputs, type RunContract } from '../lib/assertion-proof';
+import {
+  readRegistration,
+  issuerKey,
+  proofTree,
+  sameInputs,
+  workflowProofVersion,
+  type RunContract,
+} from '../lib/assertion-proof';
 import { reject, staged, ServiceError } from '../lib/staged-api';
 import { gitOid, task, canonicalJson } from '../packages/decision-contracts/src/shared';
 import type { DecisionReceipt } from '../packages/decision-contracts/src/decision';
@@ -127,9 +134,9 @@ export async function snapshotAssertion(
     generation: s.generation,
   };
   await tx.query(
-    `INSERT INTO run_assertions(tenant_id,run_id,repository,repository_epoch,target,snapshot,anchor_at)
-    SELECT tenant_id,run_id,repository,$3,$4,$5,CASE WHEN $6 THEN $7::timestamptz ELSE started_at END FROM effort_runs WHERE tenant_id=$1 AND run_id=$2`,
-    [s.tenant, run, epoch, s.target, snapshot, local, choice.issued_at],
+    `INSERT INTO run_assertions(tenant_id,run_id,repository,repository_epoch,target,snapshot,anchor_at,proof_version)
+    SELECT tenant_id,run_id,repository,$3,$4,$5,CASE WHEN $6 THEN $7::timestamptz ELSE started_at END,$8 FROM effort_runs WHERE tenant_id=$1 AND run_id=$2`,
+    [s.tenant, run, epoch, s.target, snapshot, local, choice.issued_at, workflowProofVersion],
   );
 }
 export const sharedRun = ` FROM effort_runs r JOIN meter_grants g USING(tenant_id,run_id)
@@ -157,7 +164,9 @@ export async function readRunProof(user: GitHubSession, tenant: string, reposito
       return { outcome: 'unknown', reason: 'NO_BASELINE_VERIFIER', checks: [], withdrawals: [] };
     const checks = (
       await tx.query(
-        'SELECT provider_id,tested_oid,concluded_at,conclusion,suite,workflow_run FROM assertion_checks WHERE tenant_id=$1 AND run_id=$2 ORDER BY concluded_at,provider_id',
+        `SELECT provider_id,tested_oid,concluded_at,suite,workflow_run,workflow_attempt,
+          CASE WHEN workflow_run IS NOT NULL AND workflow_attempt IS NULL THEN 'unknown' ELSE conclusion END AS conclusion
+          FROM assertion_checks WHERE tenant_id=$1 AND run_id=$2 ORDER BY concluded_at,workflow_attempt,provider_id`,
         [tenant, run],
       )
     ).rows;
@@ -167,12 +176,13 @@ export async function readRunProof(user: GitHubSession, tenant: string, reposito
         [row.snapshot.releases ?? []],
       )
     ).rows;
+    const recheck = row.snapshot.definition.kind === 'workflow' && row.proof_version < workflowProofVersion;
     return {
-      outcome: row.outcome,
-      reason: row.reason,
+      outcome: recheck ? 'unknown' : row.outcome,
+      reason: recheck ? 'WORKFLOW_RECHECK_REQUIRED' : row.reason,
       withdrawals,
-      durability: row.durability,
-      delivery: row.delivery,
+      durability: recheck ? 'unknown' : row.durability,
+      delivery: recheck ? null : row.delivery,
       checked: row.checked_at,
       checks,
       task: row.snapshot.definition.task,

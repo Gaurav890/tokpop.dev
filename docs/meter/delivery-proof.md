@@ -19,7 +19,11 @@ An owner commits a declaration at `.tokpop/assertions/<task>.json` on the protec
 }
 ```
 
-For GitHub Actions, set `kind` to `workflow`, supply the expected Check Run App ID, and add `workflow_id`, `workflow_path` and `step`. The check name must identify the job containing that exact test step. A passing workflow needs the registered workflow identity, suite, repository, head, job check URL and matching terminal step. An independent App issuer instead attaches the run-specific external ID shown by the private proof API to its check. The API returns that ID to authorized repository members. It identifies the assertion and run. GitHub authenticates the issuer separately. [Check Run metadata](https://docs.github.com/en/rest/checks/runs#get-a-check-run) · [Workflow run metadata](https://docs.github.com/en/rest/actions/workflow-runs#get-a-workflow-run) · [Workflow jobs](https://docs.github.com/en/rest/actions/workflow-jobs#list-jobs-for-a-workflow-run-attempt)
+For GitHub Actions, set `kind` to `workflow` and supply the Check Run App ID, `workflow_id`, `workflow_path` and `step`. Configure the registered job to check out the event commit on `push` or `merge_group` and run the named test step. A `pull_request` workflow can report the source branch SHA while testing a temporary merge tree. That result alone leaves the run unverified. A qualifying check on the delivered commit or a verified identical tree can establish proof.
+
+The worker matches the repository, workflow, suite and check, then reads the job and its numbered run attempt. Each attempt keeps its own check ID, timestamp and conclusion. A successful retry can establish delivery while the failed attempt stays visible. Older workflow proofs are withheld until the worker revalidates their evidence. [Workflow run attempts](https://docs.github.com/en/rest/actions/workflow-runs#get-a-workflow-run-attempt) · [Workflow job metadata](https://docs.github.com/en/rest/actions/workflow-jobs#get-a-job-for-a-workflow-run)
+
+An independent App issuer attaches the run-specific external ID from the private proof API to its check. Authorized repository members can read that ID. GitHub authenticates the issuer. [Check Run metadata](https://docs.github.com/en/rest/checks/runs#get-a-check-run)
 
 ## Follow a run
 

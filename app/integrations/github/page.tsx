@@ -18,7 +18,7 @@ async function renderSetup(props: Props) {
   return (
     <DecisionLayout>
       <h1>Connect a repository</h1>
-      <RepositoryConnect status={message} />
+      <RepositoryConnect status={message} coverage={process.env.TOKPOP_COVERAGE === '1'} />
     </DecisionLayout>
   );
 }

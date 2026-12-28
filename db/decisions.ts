@@ -199,8 +199,16 @@ export async function writeDecision(
       if (cmd.choose.base_oid && proof.base !== cmd.choose.base_oid) reject(409, 'BASE_CHANGED');
       const { input, result } = await resolve(tx, a, cmd.choose, proof, 'D-' + randomUUID());
       await tx.query(
-        'INSERT INTO decision_records(tenant_id,decision,repository,actor,input,result) VALUES($1,$2,$3,$4,$5,$6)',
-        [a.tenant, input.decision_id, a.repository, a.actor, input, result],
+        'INSERT INTO decision_records(tenant_id,decision,repository,actor,input,result,created_at,client_source) VALUES($1,$2,$3,$4,$5,$6,clock_timestamp(),$7)',
+        [
+          a.tenant,
+          input.decision_id,
+          a.repository,
+          a.actor,
+          input,
+          result,
+          process.env.TOKPOP_COVERAGE === '1' ? 'linked-client' : null,
+        ],
       );
       for (const release of new Set(result.evidence.flatMap((e) => e.cells.map((c) => c.release))))
         await tx.query(

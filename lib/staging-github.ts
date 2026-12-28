@@ -61,6 +61,7 @@ export async function verifyInstallation(
   const requested = requestedPermissions(
     process.env.TOKPOP_MERGE_QUEUE === '1',
     process.env.TOKPOP_RULE_EVENTS === '1',
+    process.env.TOKPOP_RUN_PROOF === '1' && process.env.TOKPOP_ASSERTION_ACTIONS === '1',
   );
   if (
     providerId(info.id) !== installation ||
@@ -106,7 +107,14 @@ export async function verifyInstallation(
   };
 }
 
-async function scopedRepository(installation: string, repository: string, checks: boolean, queue = false) {
+async function scopedRepository(
+  installation: string,
+  repository: string,
+  checks: boolean,
+  queue = false,
+  proof = false,
+  actions = false,
+) {
   const { appId } = appSettings(),
     privateKey = process.env.TOKPOP_APP_PRIVATE_KEY;
   if (!privateKey) reject(503, 'APP_CONFIGURATION');
@@ -119,6 +127,8 @@ async function scopedRepository(installation: string, repository: string, checks
       metadata: 'read',
       pull_requests: 'read',
       ...(checks && { checks: 'write' as const }),
+      ...(proof && { checks: 'read' as const }),
+      ...(actions && { actions: 'read' as const }),
       ...(queue && { merge_queues: 'read' as const }),
     },
   });
@@ -170,3 +180,16 @@ export const previewRepository = (installation: string, repository: string) =>
 
 export const admissionRepository = (installation: string, repository: string) =>
   scopedRepository(installation, repository, true, process.env.TOKPOP_MERGE_QUEUE === '1');
+
+export async function assertionRepository(installation: string, repository: string, workflow = false) {
+  if (workflow && process.env.TOKPOP_ASSERTION_ACTIONS !== '1') reject(403, 'ACTIONS_READ_UNAVAILABLE');
+  const { owner, name, read } = await scopedRepository(
+    installation,
+    repository,
+    false,
+    false,
+    true,
+    workflow,
+  );
+  return { owner, name, read };
+}

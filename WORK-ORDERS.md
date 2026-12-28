@@ -154,20 +154,43 @@ The fifth delivery was committed as `7850321` and pushed to staging. All four CI
 | Build and distribution | The frozen install, TypeScript check, Drizzle snapshot check, standalone CLI installation smoke test and Next.js release build passed. Lint reported zero errors and one existing navigation warning in the privacy settings form. |
 | Browser | At 390px and 1280px, a synthetic owner and reviewer opened the private check details and landed inventory. Owner-only canary controls, a direct-push notice, anonymous denial and cross-tenant denial were verified against the loopback build. |
 
-D20 and D21 are local changes. Hosted staging remains on the fifth delivery, with production deployment, billing activation and live telemetry disabled. [Admission and reconciliation operations](docs/admission/staged-admission.md)
+The sixth delivery was committed as `caf8af0` and pushed to staging. All four CI jobs, eleven Railway HTTP checks and protected Vercel database readiness passed. Production deployment, billing activation and live telemetry remain disabled. [Staging release](docs/staging.md#verified-staging-release) [Admission and reconciliation operations](docs/admission/staged-admission.md)
+
+## Seventh delivery
+
+- [x] D22 — Organization coverage, filtered drilldown, reviewer measurements, time to fix and explicit history gaps. The local 100-choice fixture and protected-branch replay passed. [Coverage definitions](docs/admission/coverage.md)
+- [x] M07 — Owner-registered assertions are pinned at run creation. Protected delivery, remapped trees, provider deadlines, failed checks, later reversals and evidence withdrawals are verified with local fixtures. [Delivery proof](docs/meter/delivery-proof.md)
+- [ ] Hosted App canaries — Deferred by the owner.
+
+### Seventh delivery verification
+
+| Check | Result |
+| --- | --- |
+| Coverage | The 100-choice fixture produced 60 early, 20 at review, 5 approved exceptions and 15 unmatched. The same filters governed counts and both drilldown pages. A second repository verified access isolation. Lost history preserved known counts and withheld affected percentages. |
+| Delivery proof | An independent App failure followed by a repair remained auditable. A changed final tree required a fresh assertion. An identical-tree queue remap verified the registered workflow, job and expected test. Provider event times controlled the 14-day window. Reversals, security withdrawals and mature retention had separate outcomes. |
+| Regression | 393 application and package tests passed across 72 files. A separate run passed all 19 route tests, including the discovery sentinel. All 49 integration tests passed on each of PostgreSQL 15 and 18. Both fresh and legacy layouts reached `0025_trusted_run_assertions`. |
+| Build and interface | TypeScript, Drizzle snapshots, the standalone CLI installation smoke test and the optimized Next.js build passed. Lint reported one existing navigation warning in privacy settings. Chromium checked private owner and reviewer flows, anonymous and cross-tenant denial, filters, review measurements and delivery proof at 390px and 1280px. |
+
+### PR #41 review fixes
+
+- [x] M07 uses the registered workflow's push or merge-queue revision. A pull-request head alone leaves delivery unverified. A previously cached workflow claim returns to unknown until the worker checks it again.
+- [x] M07 records the GitHub job's own run attempt and preserves failed checks alongside successful retries, including attempts with equal completion timestamps.
+- [x] D22 dates a coalesced landing by its last member merge. M07 uses the same timestamp when checking reversals against the 30-day deadline.
+- [x] Five database regressions cover PR merge trees, workflow retries, cached claims, midnight UTC and the durability deadline. All 54 integration tests passed on both PostgreSQL 15.14 and 18.7. Fresh and legacy layouts reached `0026_assertion_workflow_attempts`.
+- [x] The clean public checkout passed 391 application and package tests, all 19 route tests, the production dependency audit, type checking, migration snapshot checks, the standalone client smoke test and the optimized application build. Two additional CSV checks require the restricted fixture. Lint reported one existing navigation warning in privacy settings.
+
+The coverage, run-proof and optional Actions-read gates default to zero. The staging release checklist and deployment evidence are tracked on [PR #41](https://github.com/Gaurav890/tokpop.dev/pull/41).
 
 ## Remaining work
 
 | Order | Deliverable | Prerequisites |
 | --- | --- | --- |
-| D22 | Coverage reporting and drilldown | D12, D21 |
 | D23 | Billing state, capacity and cancellation | D05, D18 |
 | D24 | Revocation, erasure and backup reconciliation | D19, D21, D23 |
 | D25 | Load, faults, recovery and incident drill | D09, D20, D21, D24 |
 | D26 | Consented preview cohort | D17, D18, D22, D24 |
 | D27 | Owner-authorized paid canaries | D20, D23, D25, D26, M12 |
 | D28 | GA evidence review | D27 |
-| M07 | Trusted assertion and delivery linkage | M04, D21 |
 | M08 | Provider and CI charge reconciliation | M06 |
 | M09 | Run and cost views | M05, M06, M07, M08, D22 |
 | M10 | Private cohorts and qualified cost profiles | M07, M08, D11 |

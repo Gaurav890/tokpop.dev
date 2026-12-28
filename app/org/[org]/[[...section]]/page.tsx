@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { CoveragePanel } from '../../../ui/coverage-panel';
 import { DecisionLayout } from '../../../ui/decision-layout';
 import { RepositoryPanel } from '../../../ui/repository-panel';
 import { ReviewPanel } from '../../../ui/review-panel';
@@ -13,6 +14,13 @@ export default function Organization(props: Props) {
 async function workspace(props: Props) {
   const { org, section = [] } = await props.params;
   if (!/^[1-9][0-9]{0,15}$/.test(org)) notFound();
+  if (section.length === 1 && section[0] === 'overview' && process.env.TOKPOP_COVERAGE === '1')
+    return (
+      <DecisionLayout>
+        <h1>Organization coverage</h1>
+        <CoveragePanel key={org} tenant={org} />
+      </DecisionLayout>
+    );
   if (!section.length || (['overview', 'policies', 'reviews'].includes(section[0]) && section.length === 1))
     return (
       <DecisionLayout>

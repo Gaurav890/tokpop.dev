@@ -63,6 +63,7 @@ export const decisions = pgTable(
     decision: text('decision').notNull(),
     repository: text('repository').notNull(),
     actor: text('actor').notNull(),
+    source: text('client_source'),
     input: jsonb('input').notNull(),
     result: jsonb('result').notNull(),
     created: time('created_at').defaultNow().notNull(),

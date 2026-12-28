@@ -261,5 +261,38 @@
       "9cb2614a41f12756fa3c3d3aeafd93b0e13a18c331aba79080a02e6e43235cee",
       "fac4addaacef9b64036b19e1ff1a3ed522e8ce2d22abaff8f0903b5a543c8dff"
     ]
+  },
+  {
+    "tag": "0024_landed_dependency_coverage",
+    "when": 1798397903983,
+    "hash": "7b6b8337086f3db554ba07c7c7ab7e7f01b88b9e49c5f875ab30b4dcdab2c5b3",
+    "layouts": [
+      "22470ead4cec63e3d8da53cbf61d5d59e8fb1b01849954068def017bf710ef8e",
+      "173d79bcf8b8134eacc663151c86b69a816ccbef9bf71867da430bd82daf9f9d",
+      "d711a735e75504a47c970927814382ae6e8eaa3fcae039c52ff78928c8ac353f",
+      "80b4fdc543a73d5ac2a998b0999b2d9728f7b0863f801fccb51f93b8f3338d42"
+    ]
+  },
+  {
+    "tag": "0025_trusted_run_assertions",
+    "when": 1798398425657,
+    "hash": "e54271a9a3cb246c9b66466e2789ea649d2b7bec2b8e7dfde2fb5d54c87b7935",
+    "layouts": [
+      "df4008b829c4eb941405918aeb90fbd97d63001da2aba4c3361c454aeaf4ca38",
+      "110a784cc5f43d203560a6f4d3064fe2ecb58598e30fe9914ab0542eb8576c73",
+      "25c5cf61217449205f22d82beeddb2494130d97599aac513365e94be532d105f",
+      "dc054f7df879ef9229b146d41a0d035321e32aa932d43d3b7eba387ae76e29ec"
+    ]
+  },
+  {
+    "tag": "0026_assertion_workflow_attempts",
+    "when": 1798433576053,
+    "hash": "c2adf61a7928b1a67e476a53662f1d9d0c31248184f092ffdf37a6d9080b93c0",
+    "layouts": [
+      "c9a8ca13e13c4be0a51a197dadf62cee0748fd8a7e65a7f6db0cadea15cdaeeb",
+      "bd15cbd8e65fa6a02dab478100ffbebbf0b193e25ebcfc4b32f4df992b50cbe3",
+      "faa43a22f6ea2b40ae8ad42d4b9f95f1f202a5cc877afc123a2feae3892d0057",
+      "900957018efd824b8aa9b9885fd302bb7356eb71177b9c951695ee06d04fc47f"
+    ]
   }
 ]

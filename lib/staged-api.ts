@@ -18,7 +18,9 @@ export function staged(
     | 'PREVIEW'
     | 'METER_RATES'
     | 'ADMISSION'
-    | 'RECONCILE',
+    | 'RECONCILE'
+    | 'COVERAGE'
+    | 'RUN_PROOF',
 ) {
   if (process.env['TOKPOP_' + flag] !== '1') reject(404, 'UNAVAILABLE');
 }

@@ -1,3 +1,4 @@
+import { deliveryOutcome } from './delivery';
 import { z } from 'zod';
 import { canonicalJson } from '../shared';
 import { decisionReceipt } from '../decision';
@@ -61,15 +62,9 @@ function proofOutcome(r: MeterRun, record: Proof | undefined, finalArtifact: str
       record.importer !== r.importer || record.task !== r.task || record.decision !== r.decision || record.artifact !== r.first_artifact ||
       record.artifact !== finalArtifact || record.target !== r.target || record.tested_head !== r.final_head) return 'unknown';
   const start = Date.parse(r.started_at);
-  const deadline = start + 14 * 86400_000;
-  const concluded = Date.parse(record.concluded_at);
-  if (concluded < start || concluded > deadline) return 'unknown';
-  if (record.conclusion === 'fail') return 'assertion_failed';
-  if (record.conclusion !== 'pass') return 'unknown';
   const delivery = record.delivery;
-  if (!delivery) return 'awaiting_merge';
-  if (delivery.lineage !== 'exact' || delivery.head !== r.final_head || delivery.artifact !== record.artifact || Date.parse(delivery.landed_at) < start) return 'unknown';
-  return Date.parse(delivery.landed_at) <= deadline ? 'verified' : 'late';
+  if (record.conclusion==='pass' && delivery && (delivery.lineage !== 'exact' || delivery.head !== r.final_head || delivery.artifact !== record.artifact)) return 'unknown';
+  return deliveryOutcome(start,Date.parse(record.concluded_at),record.conclusion,delivery ? Date.parse(delivery.landed_at) : null);
 }
 
 type PriceBasis = 'matched' | 'customer_estimate' | 'standardized';

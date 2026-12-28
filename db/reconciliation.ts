@@ -1,3 +1,4 @@
+import { measureLanding } from './coverage-observations';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { getDatabase } from './client';
@@ -205,13 +206,21 @@ async function recordLanding(
   const normalized = {
     reason,
     prs: prs.map(({ number, head }) => ({ number, head })),
+    merges: prs,
+    inventory_complete:
+      diff.status === 'complete' ||
+      (diff.status === 'review' &&
+        diff.issues.every((i) =>
+          ['CLOSURE_CHANGED', 'NON_REGISTRY_CHANGE', 'UNCLASSIFIED_LOCK_CHANGE'].includes(i),
+        )),
+    measurements: await measureLanding(tx, e, epoch, prs, diff.changes, run),
     changes: diff.changes,
     issues: diff.issues,
     admission: run,
     decisions,
   };
   await tx.query(
-    `INSERT INTO landed_changes(tenant_id,repository,generation,epoch,before_oid,landed_oid,outcome,record) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING`,
+    `INSERT INTO landed_changes(tenant_id,repository,generation,epoch,before_oid,landed_oid,outcome,record,observed_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,clock_timestamp()) ON CONFLICT DO NOTHING`,
     [...keys(e), epoch, before, head, outcome, normalized],
   );
   if (reason) await alert(tx, e, epoch, before, head, reason);

@@ -1,3 +1,4 @@
+import { observeProposal } from './coverage-observations';
 import type { PoolClient } from 'pg';
 import { randomUUID } from 'node:crypto';
 import { getDatabase } from './client';
@@ -154,6 +155,11 @@ export async function assessPull(tx: PoolClient, e: Enrollment, repo: PreviewRep
   });
   const items = result.items.map((item, i) => ({
     ...item,
+    task:
+      input.policy.bindings.find(
+        (b) =>
+          b.name === diff.changes[i].name && b.importer === diff.changes[i].importer && b.target === e.target,
+      )?.task ?? null,
     importer: diff.changes[i].importer,
     artifact: (diff.changes[i].after ?? diff.changes[i].before)!.artifact,
     kind: diff.changes[i].kind,
@@ -234,6 +240,7 @@ export async function evaluatePreview(
   }
   const observed = await currentPull(repo, e, p.number);
   if (canonicalJson(observed) !== canonicalJson(p)) reject(409, 'HEAD_CHANGED');
+  await observeProposal(tx, e, p, diff.changes, outcome.items);
   const opts = [e.tenant, e.repository, p.number];
   await tx.query(
     `UPDATE policy_evaluations SET state='superseded' WHERE tenant_id=$1 AND state='open' AND id IN

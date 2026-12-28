@@ -169,7 +169,8 @@ async function transfer(ctx, run, workspace) {
   const link = await load(ctx.dir, 'link');
   if (!link || link.tenant !== workspace) fail(3, 'MATCHING_WORKSPACE_LINK_REQUIRED');
   if (run.shared?.state === 'revoked') fail(3, 'SHARING_REVOKED');
-  if (run.shared?.state === 'sent') return { state: 'sent', run: run.shared.remote, timing: 'local_only' };
+  const sharedResult = (id) => ({ state: 'sent', run: id, timing: 'local_only', receipt_path: '/org/' + encodeURIComponent(workspace) + '/integrations/' + encodeURIComponent(id) });
+  if (run.shared?.state === 'sent') return sharedResult(run.shared.remote);
   ctx.notice(JSON.stringify(preview(run), null, 2));
   if (
     !(await ctx.confirm(
@@ -261,7 +262,7 @@ async function transfer(ctx, run, workspace) {
   }
   share.state = 'sent';
   await save(ctx.dir, run.id, run);
-  return { state: 'sent', run: share.remote, timing: 'local_only' };
+  return sharedResult(share.remote);
 }
 export async function runCommand(ctx, op, id, flags) {
   if (op === 'list')

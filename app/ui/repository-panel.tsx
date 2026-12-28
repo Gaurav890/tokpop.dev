@@ -7,6 +7,7 @@ type Inventory = { id: string; name: string; importer: string; version: string |
 import { AssertionPanel } from './assertion-panel';
 type Data = {
   proofEnabled: boolean;
+  receiptsEnabled?:boolean;
   admissionEnabled: boolean;
   reconciliationEnabled: boolean;
   target: string;
@@ -94,7 +95,7 @@ export function RepositoryPanel({ tenant, repository }: { tenant: string; reposi
             <Link href={root + '/audit'}>Audit</Link>
           </div>
           {data.proofEnabled && (
-            <AssertionPanel endpoint={endpoint + '/assertions'} owner={data.role === 'owner'} />
+            <AssertionPanel endpoint={endpoint + '/assertions'} owner={data.role === 'owner'} receiptRoot={data.receiptsEnabled?'/org/'+tenant+'/integrations/':undefined}/>
           )}
           {data.reconciliationEnabled && <BranchHistory endpoint={endpoint + '/reconciliation'} />}
           {data.admissionEnabled && (

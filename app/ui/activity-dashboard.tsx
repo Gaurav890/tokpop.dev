@@ -47,6 +47,7 @@ export function DashboardDemo({ profile }: { profile: PublicProfile }) {
           <section className="dashboard-grid">
             <article className="card activity-card" id="activity">
               <ActivityChart activity={profile.activity}/>
+              {process.env.TOKPOP_RUN_RECEIPTS==='1' && <Link href="/integrations/track">Track an integration</Link>}
               <div className="activity-summary">
                 <div><strong>{profile.activeDays}</strong><span>active days across available history</span></div>
                 <div><strong>{Math.round(profile.scoreBreakdown.workflowDepth / 25 * 100)}%</strong><span>workflow depth</span></div>

@@ -1,15 +1,20 @@
 import type { PoolClient } from 'pg';
 import { getDatabase } from './client';
 import { freshSession, type GitHubSession } from '../lib/auth';
+import { recordErasure } from '../lib/erasure-journal';
+import { reject } from '../lib/staged-api';
 import { randomToken, sha256 } from '../lib/crypto';
 
 type Capability = 'decisions:read' | 'decisions:create' | 'decisions:bind';
 type Binding = { tenant: string; repository: string; capability: Capability };
 export const unavailable = () => new Error('Resource unavailable.');
 
-export async function context(client: PoolClient, tenant: string) {
+export async function context(client: PoolClient, tenant: string, purpose: 'normal' | 'offboarding' = 'normal') {
   if (!tenant) throw unavailable();
+  await client.query('SELECT pg_advisory_xact_lock_shared(hashtextextended($1,69))',[tenant]);
   await client.query("SELECT set_config('tokpop.tenant',$1,true),set_config('tokpop.coverage',$2,true)", [tenant, process.env.TOKPOP_COVERAGE === '1' || process.env.TOKPOP_RUN_PROOF === '1' ? '1' : '0']);
+  if (purpose==='normal' && (await client.query('SELECT 1 FROM tenant_closures WHERE tenant_id=$1',[tenant])).rowCount)
+    reject(404,'INACCESSIBLE');
 }
 function roleAllows(role: string, capability: Capability) {
   if (['owner', 'editor', 'reviewer', 'member'].includes(role)) return true;
@@ -124,7 +129,7 @@ export async function deletePersonalAccount(user: GitHubSession) {
       [user.userId, user.generation],
     );
     for (const membership of rows) {
-      await context(client, membership.tenant_id);
+      await context(client, membership.tenant_id,'offboarding');
       await client.query('SELECT tenant_id FROM organizations WHERE tenant_id=$1 FOR UPDATE', [
         membership.tenant_id,
       ]);
@@ -137,9 +142,11 @@ export async function deletePersonalAccount(user: GitHubSession) {
       }
     }
     for (const membership of rows) {
-      await context(client, membership.tenant_id);
+      await context(client, membership.tenant_id,'offboarding');
+      await client.query('DELETE FROM privacy_exports WHERE tenant_id=$1 AND user_id=$2 AND account_generation=$3',[membership.tenant_id,user.userId,user.generation]);
       await audit(client, user, membership.tenant_id, 'membership.removed', user.userId);
     }
+    if (process.env.TOKPOP_PRIVACY_OPS==='1') recordErasure({kind:'account',user:user.userId,account:user.generation!});
     await client.query('DELETE FROM users WHERE id=$1 AND account_generation=$2', [user.userId, user.generation]);
     return 'deleted';
   });

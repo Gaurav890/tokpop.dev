@@ -1,3 +1,4 @@
+import { requirePaidPolicy } from './billing-protection';
 import { z } from 'zod';
 import type { PoolClient } from 'pg';
 import { getDatabase } from './client';
@@ -118,6 +119,7 @@ export async function reviewAction(
     const m = await member(tx, user, tenant, repository, true);
     // Match policy publication lock order and serialize dispositions for this organization.
     await tx.query('SELECT 1 FROM organizations WHERE tenant_id=$1 FOR UPDATE', [tenant]);
+    if (cmd.op === 'approve') await requirePaidPolicy(tx,tenant,true);
     if (cmd.op === 'request') {
       const ctx = await currentContext(tx, tenant, repository, cmd.evaluation, cmd.item, connect);
       const existing = await tx.query(

@@ -294,5 +294,71 @@
       "faa43a22f6ea2b40ae8ad42d4b9f95f1f202a5cc877afc123a2feae3892d0057",
       "900957018efd824b8aa9b9885fd302bb7356eb71177b9c951695ee06d04fc47f"
     ]
+  },
+  {
+    "tag": "0027_billing_lifecycle",
+    "when": 1798438970852,
+    "hash": "1c035d2bee227e5c16f4e106641a970322cf9fe77cfbc24f0646243181d94384",
+    "layouts": [
+      "a006e20fbba0bc44442196e7a70254537e4a9fa301f97c3e6666a70d114438d3",
+      "6fdb43d0e4fdf8790f005d28d635ce3a4e877d08229149339c25f3d6e7f8d7c7",
+      "ffde010097fef317af3f54ced352bcce10fefa26a4914a0d3efae999034c44b8",
+      "324630e08f1963a19f77d094807450db91015cf580bbedad40e245d6b265ca14"
+    ]
+  },
+  {
+    "tag": "0028_privacy_recovery",
+    "when": 1798439269265,
+    "hash": "d1d78a0aad8ddba9039f4e983786b08e44f94aefb03c4a4c478da27c9cd397be",
+    "layouts": [
+      "e9bedcb8465c0fbf66f518039462a720723d1b8ccfc4848b614e683708335abf",
+      "ab93ff563604ad0d73cb816697b84fd592b3f3269531c81317a0b84411db0bd5",
+      "2adaac0f7dc776cb77bae441fefaf072c8c002bfe30b5abfdbe65320ec7502d3",
+      "66770b05a5ec47b2e90a6823f669dd27c2491313fd931cef416cb2156297e7f3"
+    ]
+  },
+  {
+    "tag": "0029_reconciled_charge_windows",
+    "when": 1798439746857,
+    "hash": "15a4256e26dd01b7730fcd8126ce5c79a647b056959dd4d683e8c5d764427290",
+    "layouts": [
+      "32a58f7751a81d3652bb32af15663dd5146e745ca70330f55a97737bac7745b5",
+      "29e508fbabbdaa3f097bb57fd81b084e877f3bf5c2071cbe84cc899678d1ba93",
+      "ff8a022dbb38f389ecff8188d37aebd6e830b61e04880c281adc22198dbd27b1",
+      "86050f246a66b9c33851c563c4a19f9eed10bc76b157dec00b6abbcff4e16275"
+    ]
+  },
+  {
+    "tag": "0030_private_receipt_views",
+    "when": 1798440123710,
+    "hash": "ca34a6b15ff94418eba4eeb99db9629b5e737f2dbfe8e95966032c45b4de0aad",
+    "layouts": [
+      "3b9bafd9bad9e3cfbf5b447f01812f22398ac6635847facae71bfd6ab2c88a3f",
+      "6040346a3e8cc1ac85a5615216f003d9189b5567874961658d1c5149a29c6361",
+      "4aba137cba206b3d96564c1e65479c52ee888c8d1d074be81572cfa8d568aaa9",
+      "c2e26a3fcbbc15c0b4ede68e63c43066f4bbdefcee56909d72668a06f0f6e0b1"
+    ]
+  },
+  {
+    "tag": "0031_withdrawal_and_credit_links",
+    "when": 1798441084279,
+    "hash": "f29d8fe40a7d1b7a543e33cb38808373c0b0efd8034be71f5ea41aa84c47e434",
+    "layouts": [
+      "9760f7d6b66ef7104dfd74c366fc3e699047f5b102a4d76cc37b21492e991a5b",
+      "27f30174b27e28e2643dafe43360a3fe1a14a1aabd2a8cff256983811dbfd8b9",
+      "91e27908f881ca179dbc0bbdee3b36e1a726774aec97cd9a6e60eec1a6a8709c",
+      "38a5c2ba6e161d395261638356419b0603d8f9438cf7058b96c2920047d33968"
+    ]
+  },
+  {
+    "tag": "0032_billing_event_retries",
+    "when": 1798441983732,
+    "hash": "627b8cd19c790fd3de84a02a6320d7270acdd926f89f6c4f4ac3d815ac3d11b4",
+    "layouts": [
+      "fc641a571505f7e404d36cc075e5f840950a1f42abc0535b1bda8226d237b0f0",
+      "f0016af3010dc6ae9e56a39a39ec28d0519658cc711714202cec740dfee5bd88",
+      "acbcb8de09711ec19643cb2b5d57c0e9e24fefd028803228b6bfa800d29bfb28",
+      "492be51825a2cb548bb016edaff9b8fce49ae1040ceb53d1c414501e84fa7cb0"
+    ]
   }
 ]

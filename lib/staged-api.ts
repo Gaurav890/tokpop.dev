@@ -20,7 +20,13 @@ export function staged(
     | 'ADMISSION'
     | 'RECONCILE'
     | 'COVERAGE'
-    | 'RUN_PROOF',
+    | 'RUN_PROOF'
+    | 'BILLING_TEST'
+    | 'BILLING_CHECKOUT'
+    | 'PRIVACY_OPS'
+    | 'PRICE_IMPORT'
+    | 'RUN_RECEIPTS'
+    | 'COST_COHORTS',
 ) {
   if (process.env['TOKPOP_' + flag] !== '1') reject(404, 'UNAVAILABLE');
 }

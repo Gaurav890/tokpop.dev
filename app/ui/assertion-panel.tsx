@@ -2,7 +2,8 @@
 import { useState } from 'react';
 import type { readRunProof } from '../../db/run-assertions';
 type Proof = Awaited<ReturnType<typeof readRunProof>>;
-export function AssertionPanel({ endpoint, owner }: { endpoint: string; owner: boolean }) {
+export function AssertionPanel({ endpoint, owner, receiptRoot }: { endpoint: string; owner: boolean; receiptRoot?:string }) {
+  const [runId,setRunId]=useState('');
   const [message, setMessage] = useState(''),
     [proof, setProof] = useState<Proof | null>(null);
   return (
@@ -57,7 +58,7 @@ export function AssertionPanel({ endpoint, owner }: { endpoint: string; owner: b
               cache: 'no-store',
             });
             if (!r.ok) throw Error();
-            setProof(await r.json());
+            setProof(await r.json());setRunId(String(run));
           } catch {
             setMessage('Shared run proof is unavailable.');
           }
@@ -75,6 +76,7 @@ export function AssertionPanel({ endpoint, owner }: { endpoint: string; owner: b
           <p>
             {proof.outcome} · {proof.reason}
           </p>
+          {receiptRoot && <a href={receiptRoot+encodeURIComponent(runId)}>Open integration receipt</a>}
           {proof.assertion && (
             <p>
               Expected test · {proof.expectedTest} · Issuer {proof.issuer} · Revision{' '}

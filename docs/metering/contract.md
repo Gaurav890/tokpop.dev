@@ -15,11 +15,11 @@
 
 The wire format permits opaque aliases and enumerated fields. Local paths, session IDs, commands, content and provider credentials are outside the data map. The legacy scheduler and v1 API have no run grant. V1 checks its own fields before saving either managed rows or GitHub-backed snapshots.
 
-The local, workspace and research states describe separate authorizations. Future shared intake must derive the actor, tenant, device, run and current grant generation from authenticated state and recheck before writing. A submitted `grant_revision`, receipt or proof cannot grant access. Local purge, remote erasure and research withdrawal have distinct effects. M04 and M11 implement persistence and erasure. The planned retention is seven days for unsent queues, 30 days for local receipts, at most 30 days for shared event details, and the workspace term for summaries.
+The local, workspace and research states describe separate authorizations. Shared intake derives the actor, tenant, device, run and current grant generation from authenticated state and rechecks them before writing. A submitted `grant_revision`, receipt or proof cannot grant access. Local purge, remote erasure and research withdrawal have distinct effects. The intake and withdrawal workers implement persistence and erasure. The retention policy specifies seven days for unsent queues, 30 days for local receipts, at most 30 days for shared event details, and the workspace term for summaries.
 
 ## Source coverage
 
-| Source | Accepted evidence at a future reader boundary |
+| Source | Accepted reader evidence |
 | --- | --- |
 | Dedicated message stream | A finalized request with separate uncached input, cache reads, writes by lifetime and output. Duplicate message revisions contribute once. A missing tier with different prices withholds valuation. |
 | Dedicated turn stream | A verified start and final turn counter. Subtract inclusive cache reads once. Keep reasoning inside output. A reset or missing terminal observation records a gap. |
@@ -35,7 +35,7 @@ The catalog passed to replay is an explicit input. This delivery qualifies synth
 - Missing billable units use explicit `null`. A confirmed `0` is a measured zero. Null reasoning is permitted when billable output is known. Reasoning is a subset of output. Uncached input, cache reads, 5-minute writes, 1-hour writes and output are mutually exclusive. Counters and sums must be nonnegative safe integers.
 - A receipt exposes known tokens and component subtotals. Missing ranges, open spans, ambiguous sessions and source resets suppress completeness. A closed shared subscription can have known tokens and CI charges while the model price stays unknown. Reconciliation never distributes an account-wide bill across attempts by time or token share.
 - Within one fixed metered scope, matched amounts require final settlement, exclusive ownership and complete coverage for every required component. Keep decimal source precision and currency. The mixed subtotal selects covered charges or supported estimates once per component and carries `includes_estimates`. Whole-run matches have no invented attempt split. Known zero and an absent amount render differently. Collector totals, research rates, labor and shared allocations never enter the metered total by default.
-- The proof must match the registered issuer, assertion, decision, original artifact, repository generation, importer, target and exact delivered head. Use event times in the 14-day window. A trusted pass awaiting merge, a failed assertion, unknown lineage and a late merge are distinct. A late invoice cannot change the software outcome. M07 will verify provider lineage for rebases and queues. M08 will balance source statements, credits and discounts before issuing normalized matched amounts.
+- The proof must match the registered issuer, assertion, decision, original artifact, repository generation, importer, target and exact delivered head. Use event times in the 14-day window. A trusted pass awaiting merge, a failed assertion, unknown lineage and a late merge are distinct. A late invoice cannot change the software outcome. M07 verifies fixture-backed lineage for rebases and queues. M08 balances signed provider and CI statements, credits and discounts, and withholds ambiguous matches. [Delivery proof](../meter/delivery-proof.md) · [Receipt operations](receipts.md)
 
 ## Error catalog
 

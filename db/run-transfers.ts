@@ -19,6 +19,7 @@ export async function startTransfer(t: LinkToken, id: string, secret: string, va
   return getDatabase().transaction(async (tx) => {
     const a = await authorize(tx, t, 'create');
     await budget(tx, 'transfer:' + a.link, 20);
+    if ((await tx.query('SELECT 1 FROM transfer_withdrawals WHERE tenant_id=$1 AND id=$2',[a.tenant,id])).rowCount) reject(409,'CONSENT_WITHDRAWN');
     const earliest = Math.min(...plan.spans.map((s) => Date.parse(s.started_at)));
     if (
       earliest < Date.now() - 14 * 86400000 ||
@@ -119,6 +120,16 @@ export async function consentScreen(tenant: string, id: string, user: GitHubSess
 }
 export async function transferStatus(t: LinkToken, id: string, secret: string, revoke = false) {
   return getDatabase().transaction(async (tx) => {
+    if(revoke && process.env.TOKPOP_PRIVACY_OPS==='1') {
+      await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1,69))',[t.tenant]);
+      const a=await authorize(tx,t,'create');
+      if((await tx.query('SELECT 1 FROM transfer_withdrawals WHERE tenant_id=$1 AND id=$2 AND link=$3 AND secret_hash=$4',[a.tenant,id,a.link,hash(secret)])).rowCount) return {state:'revoked'};
+      const row=await transfer(tx,t,id,secret,true),{recordErasure}=await import('../lib/erasure-journal'),{applyErasure}=await import('./erasure');
+      const run=row.run_id?(await tx.query('SELECT device_id,request_key FROM effort_runs WHERE tenant_id=$1 AND run_id=$2 FOR UPDATE',[a.tenant,row.run_id])).rows[0]:null;
+      await applyErasure(tx,recordErasure({kind:'transfer',tenant:a.tenant,id,link:a.link,secret:hash(secret),
+        contribution:run?{run:row.run_id,device:run.device_id,request:run.request_key}:null}));
+      return {state:'revoked'};
+    }
     const row = await transfer(tx, t, id, secret, revoke);
     if (revoke) {
       if (row.run_id)

@@ -1080,6 +1080,19 @@ it('exchanges one device challenge, replays a decision and queues only a verifie
   expect(
     (await pool.query('SELECT revoked_at FROM meter_grants WHERE run_id=$1', [sent.run])).rows[0].revoked_at,
   ).toBeTruthy();
+  await privateArchive(async()=>{
+    const secondId=randomUUID();
+    await startTransfer(token,secondId,secret,plan);
+    await consentScreen('77',secondId,owner,true);
+    const second=await sendTransfer(token,secondId,secret,async()=>events);
+    for(let n=0;n<2;n++) expect(await transferStatus(token,secondId,secret,true)).toEqual({state:'revoked'});
+    expect((await pool.query('SELECT 1 FROM effort_runs WHERE run_id=$1',[second.run])).rowCount).toBe(0);
+    await pool.query('DELETE FROM transfer_withdrawals');
+    const {reconcileErasureRestore}=await import('./erasure'),{sealErasureJournal}=await import('../lib/erasure-journal');
+    const watermark=sealErasureJournal();
+    await reconcileErasureRestore(watermark, watermark);
+    await expect(startTransfer(token,secondId,secret,plan)).rejects.toThrow('CONSENT_WITHDRAWN');
+  });
   await db.transaction((tx) => withdrawSnapshot(tx, release));
   expect(await db.transaction((tx) => publicCell(tx, release, cell, false))).toEqual(summary);
   expect((await db.transaction((tx) => publicCell(tx, release, cell, true))).state).toBe('withdrawn');
@@ -2646,4 +2659,919 @@ it('uses the final queue merge time for reversals at the 30-day boundary', async
     [reversal, JSON.stringify(members)],
   );
   expect(await work()).toMatchObject({ outcome: 'verified', durability: 'reversed' });
+});
+
+async function billingFixture() {
+  const f = await stageAdmissionFixture();
+  vi.stubEnv('TOKPOP_BILLING_TEST', '1');
+  vi.stubEnv('TOKPOP_BILLING_CHECKOUT', '1');
+  vi.stubEnv('TOKPOP_STRIPE_PRO_YEAR', 'price_fixture');
+  const now = Math.floor(Date.now() / 1000),
+    sessions = new Set<string>();
+  const receipt = {
+    id: 'in_fixture',
+    currency: 'usd' as const,
+    status: 'paid' as const,
+    paid: 12000,
+    refunded: 0,
+    disputed: false,
+    issued: now,
+  };
+  const snapshot = {
+    subscription: 'sub_fixture',
+    customer: 'cus_fixture',
+    reservation: '',
+    price: 'price_fixture',
+    currency: 'usd',
+    quantity: 1,
+    unit: 12000,
+    interval: 'year',
+    periodEnd: now + 365 * 86400,
+    status: 'active',
+    cancelAt: null as number | null,
+    ended: null as number | null,
+    latest: receipt.id,
+    receipts: [receipt],
+  };
+  const provider: import('../lib/billing').BillingProvider = {
+    async customer() {
+      return 'cus_fixture';
+    },
+    async checkout(a) {
+      snapshot.reservation = a.reservation;
+      sessions.add(a.reservation);
+      return { id: 'cs_fixture', status: 'open', url: 'https://checkout.stripe.com/c/pay/fixture' };
+    },
+    async current() {
+      return snapshot;
+    },
+    async cancel() {
+      snapshot.cancelAt = snapshot.periodEnd;
+    },
+    async chargeCustomer() {
+      return 'cus_fixture';
+    },
+  };
+  const api = await import('./billing');
+  const checkout = () => api.startCheckout(f.owner, '77', { plan: 'pro', interval: 'year' }, provider);
+  return { f, api, provider, receipt, snapshot, sessions, checkout, now };
+}
+it('serializes test checkout, reconciles duplicate and reordered invoice events, and revises refunds', async () => {
+  const { f, api, provider, receipt, snapshot, sessions, checkout, now } = await billingFixture();
+  await Promise.all([checkout(), checkout()]);
+  expect(sessions.size).toBe(1);
+  expect(await api.readBilling(f.owner, '77')).toMatchObject({ state: 'pending', occupied: 0 });
+  await expect(f.stage()).rejects.toThrow('ACTIVATION_FROZEN');
+  const event = { id: 'evt_one', kind: 'invoice.paid', customer: 'cus_fixture', charge: null };
+  await Promise.all([api.enqueueBilling(event), api.enqueueBilling(event)]);
+  expect(await api.workBilling(provider)).toBe('reconciled');
+  expect(await api.workBilling(provider)).toBe('idle');
+  await api.reconcileBilling('77', provider);
+  expect(await api.readBilling(f.owner, '77')).toMatchObject({
+    state: 'active',
+    invoices: [{ paid_minor: 12000 }],
+  });
+  const next = { ...receipt, id: 'in_renewed', issued: now + 1 };
+  snapshot.receipts.push(next);
+  snapshot.latest = next.id;
+  snapshot.periodEnd += 365 * 86400;
+  await api.enqueueBilling({ ...event, id: 'evt_old', kind: 'invoice.payment_failed' });
+  await api.workBilling(provider);
+  expect(await api.readBilling(f.owner, '77')).toMatchObject({
+    state: 'active',
+    invoices: [{ invoice_id: next.id }, { invoice_id: receipt.id }],
+  });
+  next.refunded = 12000;
+  next.issued = now - 90 * 86400;
+  await api.reconcileBilling('77', provider);
+  expect(await api.readBilling(f.owner, '77')).toMatchObject({
+    state: 'past_due',
+    invoices: [{ refunded_minor: 12000 }, { refunded_minor: 0 }],
+  });
+  expect(
+    Number((await pool.query('SELECT unpaid_since FROM billing_accounts')).rows[0].unpaid_since),
+  ).toBeGreaterThanOrEqual(now * 1000);
+  expect((await pool.query('SELECT COUNT(*)::int AS n FROM billing_notices')).rows[0].n).toBe(3);
+  expect(await api.readBilling(f.reviewer, '77')).not.toHaveProperty('invoices');
+  await expect(api.readBilling(f.owner, '78')).rejects.toThrow('INACCESSIBLE');
+});
+it('locks the last repository slot and continues denied checks through protected cancellation', async () => {
+  const { f, api, provider, snapshot, checkout, now } = await billingFixture();
+  await checkout();
+  await api.reconcileBilling('77', provider);
+  const { reserveProtection, releaseProtection } = await import('./billing-protection');
+  const { context } = await import('./tenant-authority');
+  const reserve = (repository: string) =>
+    getDatabase().transaction(async (tx) => {
+      await context(tx, '77');
+      await reserveProtection(tx, { ...f.e, repository });
+    });
+  const races = await Promise.allSettled([reserve('90'), reserve('91')]);
+  expect(races.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+  const winner = (await pool.query('SELECT repository FROM protected_slots')).rows[0].repository;
+  if (winner === '91') await pool.query("UPDATE protected_slots SET repository='90' WHERE repository='91'");
+  await reserve('90');
+  f.pull(7, f.denied);
+  await f.stage();
+  await f.poll();
+  await expect(api.cancelBilling(f.owner, '77', [], provider)).rejects.toThrow('CONFIRM_RETAINED_TARGETS');
+  expect(await api.cancelBilling(f.owner, '77', ['90'], provider)).toMatchObject({ state: 'canceling' });
+  await expect(reserve('91')).rejects.toThrow('ACTIVATION_FROZEN');
+  snapshot.status = 'canceled';
+  snapshot.ended = now - 5 * 86400;
+  await api.reconcileBilling('77', provider);
+  await f.wake();
+  await f.poll();
+  expect(await api.readBilling(f.owner, '77')).toMatchObject({ state: 'safety', occupied: 1 });
+  expect(
+    (await pool.query('SELECT conclusion FROM admission_runs ORDER BY evaluated_at DESC LIMIT 1')).rows[0]
+      .conclusion,
+  ).toBe('failure');
+  await expect(releaseProtection(f.owner, '77', '90', f.connect)).rejects.toThrow();
+  snapshot.ended = now - 31 * 86400;
+  await api.reconcileBilling('77', provider);
+  f.pull(7, f.allowed);
+  await f.wake();
+  await f.poll();
+  expect(
+    (
+      await pool.query(
+        "SELECT conclusion,proof->>'issue' AS issue FROM admission_runs ORDER BY evaluated_at DESC LIMIT 1",
+      )
+    ).rows[0],
+  ).toMatchObject({ conclusion: 'failure', issue: 'SERVICE_ENDED' });
+  const removed = async () => ({
+    ...f.repo,
+    read: async (path: string) =>
+      path.startsWith('/branches/') ? { name: f.e.target, protected: false } : [],
+  });
+  expect(await releaseProtection(f.owner, '77', '90', removed)).toEqual({ released: true });
+  expect(await api.readBilling(f.owner, '77')).toMatchObject({ occupied: 0 });
+  await f.wake();
+  expect(await f.poll()).toMatchObject({ state: 'released' });
+});
+
+async function privateArchive<T>(fn: () => Promise<T>) {
+  const fs = await import('node:fs'),
+    os = await import('node:os'),
+    path = await import('node:path');
+  const directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'tokpop-erasure-')));
+  vi.stubEnv('TOKPOP_PRIVACY_OPS', '1');
+  vi.stubEnv('TOKPOP_ERASURE_DIRECTORY', directory);
+  vi.stubEnv('TOKPOP_ERASURE_JOURNAL_KEY', 'local-fixture-only-erasure-journal-32');
+  try {
+    return await fn();
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+}
+it('invalidates an export on removal, fences a rejoined membership and retains organization audit', async () => {
+  const [owner, reviewer] = await enrollPreview();
+  await privateArchive(async () => {
+    const { privacyOperation } = await import('./privacy-operations'),
+      { sealErasureJournal } = await import('../lib/erasure-journal');
+    const { reconcileErasureRestore } = await import('./erasure');
+    const grant = await privacyOperation(reviewer, '77', { op: 'export' });
+    expect(
+      await privacyOperation(reviewer, '77', { op: 'download', token: grant.token, category: 'runs' }),
+    ).toMatchObject({ rows: [] });
+    await expect(
+      privacyOperation(reviewer, '77', { op: 'download', token: grant.token, category: 'invoices' }),
+    ).rejects.toThrow('EXPORT_SCOPE');
+    const old = (
+      await pool.query('SELECT membership_epoch FROM memberships WHERE tenant_id=$1 AND user_id=$2', [
+        '77',
+        reviewer.userId,
+      ])
+    ).rows[0];
+    await privacyOperation(owner, '77', {
+      op: 'remove_member',
+      user: reviewer.userId,
+      membership: old.membership_epoch,
+    });
+    await pool.query(
+      "INSERT INTO memberships(tenant_id,user_id,account_generation,role) VALUES('77',$1,$2,'reviewer')",
+      [reviewer.userId, reviewer.generation],
+    );
+    const manifest = sealErasureJournal();
+    await reconcileErasureRestore(manifest, manifest);
+    await reconcileErasureRestore(manifest, manifest);
+    await expect(
+      privacyOperation(reviewer, '77', { op: 'download', token: grant.token, category: 'runs' }),
+    ).rejects.toThrow('INACCESSIBLE');
+    expect(
+      (
+        await pool.query("SELECT count(*)::int AS n FROM memberships WHERE tenant_id='77' AND user_id=$1", [
+          reviewer.userId,
+        ])
+      ).rows[0].n,
+    ).toBe(1);
+    expect(
+      (await pool.query("SELECT count(*)::int AS n FROM audit_events WHERE action='membership.removed'"))
+        .rows[0].n,
+    ).toBe(1);
+  });
+});
+it('closes access immediately, purges tenant content on schedule and preserves separate finance receipts', async () => {
+  const { f, api, provider, checkout } = await billingFixture();
+  await checkout();
+  await api.reconcileBilling('77', provider);
+  await privateArchive(async () => {
+    const { privacyOperation } = await import('./privacy-operations'),
+      { purgeDue } = await import('./erasure');
+    await privacyOperation(f.owner, '77', { op: 'close', confirm: 'close_workspace' });
+    await expect(f.stage()).rejects.toThrow('INACCESSIBLE');
+    await expect(checkout()).rejects.toThrow('WORKSPACE_CLOSED');
+    expect(await api.cancelBilling(f.owner, '77', [], provider)).toMatchObject({ state: 'canceling' });
+    await pool.query("UPDATE tenant_closures SET closed_at=now()-interval '31 days'");
+    expect(await purgeDue('77')).toBe('purged');
+    expect((await pool.query('SELECT count(*)::int AS n FROM installed_repositories')).rows[0].n).toBe(0);
+    expect(await api.readBilling(f.owner, '77')).toMatchObject({ invoices: [{ paid_minor: 12000 }] });
+    await expect(privacyOperation(f.owner, '77', { op: 'export' })).rejects.toThrow('INACCESSIBLE');
+  });
+});
+it('withdraws a shared run, rejects registration replay and reapplies the withdrawal to a stale restore', async () => {
+  const { f, run, input, device, provider } = await assertionRunFixture();
+  await privateArchive(async () => {
+    const { revokeRun, createRun } = await import('./run-intake'),
+      { sealErasureJournal } = await import('../lib/erasure-journal');
+    const { reconcileErasureRestore } = await import('./erasure');
+    const row = (await pool.query('SELECT to_jsonb(r) AS value FROM effort_runs r WHERE run_id=$1', [run]))
+      .rows[0].value;
+    await revokeRun(f.owner, '77', run);
+    await expect(
+      createRun(f.owner, device.token, 'assertion-fixture', input, provider.connect),
+    ).rejects.toThrow('RUN_WITHDRAWN');
+    await pool.query('DELETE FROM run_withdrawals');
+    await pool.query('INSERT INTO effort_runs SELECT * FROM jsonb_populate_record(null::effort_runs,$1)', [
+      row,
+    ]);
+    const watermark=sealErasureJournal();
+    await reconcileErasureRestore(watermark, watermark);
+    expect(
+      (await pool.query('SELECT count(*)::int AS n FROM effort_runs WHERE run_id=$1', [run])).rows[0].n,
+    ).toBe(0);
+    expect((await pool.query('SELECT count(*)::int AS n FROM run_withdrawals')).rows[0].n).toBe(1);
+  });
+});
+
+it('balances signed provider and CI statements, fences corrections and withholds shared or withdrawn scope', async () => {
+  const { f, run, provider, input, device } = await assertionRunFixture();
+  const { generateKeyPairSync, sign } = await import('node:crypto');
+  const { importCharges, runCharges } = await import('./charges');
+  const { canonicalJson } = await import('../packages/decision-contracts/src/shared');
+  const { digest } = await import('../lib/charge-import');
+  const { context } = await import('./tenant-authority');
+  vi.stubEnv('TOKPOP_PRICE_IMPORT', '1');
+  vi.stubEnv('TOKPOP_FINANCE_DATA_KEY', 'private-fixture-data-key-32-characters');
+  const signer = (purpose: string) => {
+    const key = generateKeyPairSync('ed25519');
+    vi.stubEnv(
+      'TOKPOP_FINANCE_' + purpose + '_PUBLIC_KEY',
+      key.publicKey.export({ type: 'spki', format: 'pem' }).toString(),
+    );
+    return (payload: unknown) => ({
+      payload,
+      signature: sign(null, Buffer.from(canonicalJson(payload)), key.privateKey).toString('base64url'),
+    });
+  };
+  const seal = signer('STATEMENT'),
+    attest = signer('BINDING');
+  await pool.query(
+    "INSERT INTO billing_accounts(tenant_id,plan,interval,price_id,state,period_end) VALUES('77','team','month','price_fixture','active',now()+interval '30 days')",
+  );
+  const scope = { kind: 'exclusive_bucket', ref: 'opaque_scope' },
+    now = Date.now();
+  const entity = {
+    tenant: '77',
+    provider: 'organization_cost',
+    account: 'opaque_account',
+    from: new Date(now - 86400000).toISOString(),
+    until: new Date(now).toISOString(),
+  };
+  const lines = [
+    { id: 'first', component: 'model', amount: '0.66', scope, credit_for: null },
+    { id: 'other', component: 'model', amount: '0.20', scope: null, credit_for: null },
+    { id: 'tax', component: 'tax', amount: '0.04', scope: null, credit_for: null },
+  ];
+  const s = {
+    schema: 'charge-window.v1',
+    ...entity,
+    currency: 'USD',
+    revision: 1,
+    previous: null,
+    basis: 'net',
+    final: true,
+    total: '0.90',
+    pages: [{ cursor: null, next: null, lines }],
+  };
+  const b = {
+    schema: 'charge-binding.v1',
+    ...entity,
+    scope,
+    run,
+    attempt: null,
+    component: 'model',
+    entire_component: true,
+    evidence: 'a'.repeat(64),
+  };
+  const ingest = (op: 'statement' | 'binding' | 'report', body: unknown) =>
+    importCharges(f.owner, '77', op, body);
+  await expect(ingest('statement', attest(s))).rejects.toThrow('IMPORT_SIGNATURE');
+  const id = (await ingest('statement', seal(s))).window;
+  expect(await ingest('statement', seal(s))).toMatchObject({ duplicate: true });
+  expect(await ingest('report', id)).toMatchObject({
+    total: '0.9',
+    matched: '0',
+    unassigned: '0.86',
+    excluded: '0.04',
+  });
+  await ingest('binding', attest(b));
+  expect(await ingest('report', id)).toMatchObject({ matched: '0.66', unassigned: '0.2', excluded: '0.04' });
+  const corrected = {
+    ...s,
+    revision: 2,
+    previous: digest(s),
+    total: '0.86',
+    pages: [
+      {
+        cursor: null,
+        next: null,
+        lines: [...lines, { ...lines[0], id: 'adjust', amount: '-0.04', credit_for: 'first' }],
+      },
+    ],
+  };
+  await ingest('statement', seal(corrected));
+  await ingest('statement', seal(s));
+  expect(await ingest('report', id)).toMatchObject({ revision: 2, matched: '0.62' });
+  const ci = {
+    ...s,
+    provider: 'dedicated_ci',
+    total: '0.06',
+    pages: [
+      {
+        cursor: null,
+        next: null,
+        lines: [
+          {
+            id: 'job1',
+            component: 'dedicated_ci',
+            amount: '0.06',
+            scope: { kind: 'ci_job', ref: 'job1' },
+            credit_for: null,
+          },
+        ],
+      },
+    ],
+  };
+  const ciWindow = (await ingest('statement', seal(ci))).window;
+  await ingest(
+    'binding',
+    attest({
+      ...b,
+      provider: 'dedicated_ci',
+      scope: { kind: 'ci_job', ref: 'job1' },
+      component: 'dedicated_ci',
+    }),
+  );
+  expect(await ingest('report', ciWindow)).toMatchObject({ matched: '0.06', unassigned: '0' });
+  const get = () =>
+    getDatabase().transaction(async (tx) => {
+      await context(tx, '77');
+      return runCharges(tx, '77', run);
+    });
+  expect((await get()).amounts.some((a) => a.component === 'dedicated_ci' && a.amount === '0.06')).toBe(true);
+  const later = {
+    ...s,
+    from: s.until,
+    until: new Date(Date.parse(s.until) + 86400000).toISOString(),
+    total: '-0.02',
+    pages: [
+      {
+        cursor: null,
+        next: null,
+        lines: [{ ...lines[0], id: 'later-credit', amount: '-0.02', credit_for: 'first' }],
+      },
+    ],
+  };
+  const lateId = (await ingest('statement', seal(later))).window;
+  expect(await ingest('report', lateId)).toMatchObject({ total: '-0.02', matched: '-0.02', unassigned: '0' });
+  expect((await get()).amounts.some((a) => a.amount === '-0.02' && a.attempt === b.attempt)).toBe(true);
+  await expect(
+    ingest(
+      'statement',
+      seal({
+        ...later,
+        revision: 2,
+        previous: digest(later),
+        pages: [{ cursor: null, next: null, lines: [{ ...later.pages[0].lines[0], credit_for: 'missing' }] }],
+      }),
+    ),
+  ).rejects.toThrow('CREDIT_SOURCE_UNVERIFIED');
+  const { createRun, revokeRun } = await import('./run-intake');
+  const second = (await createRun(f.owner, device.token, 'overlapping', input, provider.connect)).run;
+  await ingest('binding', attest({ ...b, run: second, from: new Date(now - 1000).toISOString() }));
+  expect(await ingest('report', id)).toMatchObject({ matched: '0', unassigned: '0.82' });
+  await revokeRun(f.owner, '77', second);
+  expect(await ingest('report', id)).toMatchObject({ matched: '0' });
+  await expect(importCharges(f.reviewer, '77', 'report', id)).rejects.toThrow('BILLING_ACCESS_REQUIRED');
+  vi.stubEnv('TOKPOP_FINANCE_BINDING_PUBLIC_KEY', process.env.TOKPOP_FINANCE_STATEMENT_PUBLIC_KEY);
+  await expect(ingest('binding', seal(b))).rejects.toThrow('INDEPENDENT_BINDING_KEY_REQUIRED');
+});
+
+it('separates receipt proof, effort and cost permissions and clears them on revocation or access loss', async () => {
+  const { f, run } = await assertionRunFixture(true);
+  vi.stubEnv('TOKPOP_RUN_RECEIPTS', '1');
+  const { readReceipt } = await import('./run-receipts'),
+    { costOverview } = await import('./cost-views'),
+    { changeCostAccess } = await import('./receipt-access');
+  expect(await costOverview(f.owner, '77')).toMatchObject({ team: false, runs: [{ id: run }] });
+  expect(await readReceipt(f.owner, '77', run)).toMatchObject({
+    view: 'receipt',
+    own: true,
+    coverage: 'unknown',
+    costs: null,
+  });
+  const proof = await readReceipt(f.reviewer, '77', run);
+  expect(proof.view).toBe('proof');
+  expect(proof).not.toHaveProperty('usage');
+  expect(proof).not.toHaveProperty('costs');
+  await expect(
+    changeCostAccess(f.reviewer, '77', { op: 'grant', repository: '90', user: f.reviewer.userId }),
+  ).rejects.toThrow('OWNER_REQUIRED');
+  const cmd = { repository: '90', user: f.reviewer.userId };
+  await changeCostAccess(f.owner, '77', { op: 'grant', ...cmd });
+  expect(await readReceipt(f.reviewer, '77', run)).toMatchObject({
+    view: 'receipt',
+    own: false,
+    costs: { matched: [] },
+  });
+  await pool.query("UPDATE run_assertions SET proof_version=1,outcome='verified' WHERE run_id=$1", [run]);
+  expect(await readReceipt(f.owner, '77', run)).toMatchObject({
+    outcome: 'unknown',
+    reason: 'WORKFLOW_RECHECK_REQUIRED',
+  });
+  await changeCostAccess(f.owner, '77', { op: 'revoke', ...cmd });
+  expect((await readReceipt(f.reviewer, '77', run)).view).toBe('proof');
+  await expect(readReceipt(f.reviewer, '78', run)).rejects.toThrow('INACCESSIBLE');
+  await pool.query("UPDATE effort_runs SET started_at=now()-interval '15 days' WHERE run_id=$1", [run]);
+  await expect(readReceipt(f.owner, '77', run)).rejects.toThrow('INACCESSIBLE');
+  await pool.query(
+    "INSERT INTO billing_accounts(tenant_id,plan,interval,price_id,state,period_end) VALUES('77','pro','year','price_fixture','active',now()+interval '30 days')",
+  );
+  expect((await readReceipt(f.owner, '77', run)).view).toBe('receipt');
+  await pool.query("UPDATE effort_runs SET expires_at=now()-interval '1 second' WHERE run_id=$1", [run]);
+  await expect(readReceipt(f.owner, '77', run)).rejects.toThrow('INACCESSIBLE');
+  expect((await costOverview(f.owner, '77')).runs).toHaveLength(0);
+});
+it('locks prospective comparison windows before enrollment and suppresses sparse, erased and unauthorized results', async () => {
+  const { f, choice, input, device, provider } = await assertionRunFixture();
+  vi.stubEnv('TOKPOP_RUN_RECEIPTS', '1');
+  vi.stubEnv('TOKPOP_COST_COHORTS', '1');
+  const { createRun } = await import('./run-intake'),
+    { changeCostAccess } = await import('./receipt-access');
+  const { costOverview, registerCohort, readCohort } = await import('./cost-views'),
+    { digest } = await import('../lib/charge-import');
+  await changeCostAccess(f.owner, '77', { op: 'grant', user: f.owner.userId, repository: '90' });
+  const cmd = {
+    op: 'register' as const,
+    repository: '90',
+    start: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+    definition: {
+      task: choice.scope.task,
+      runtime: choice.scope.profile,
+      source: input.source as 'claude',
+      adapter: input.adapter,
+      model: input.model,
+      billing_basis: input.basis as 'api',
+      complexity: 'small' as const,
+      currency: 'USD',
+      basis: 'matched_net' as const,
+      components: ['model' as const],
+      constraints_digest: choice.scope.constraints_digest,
+      artifacts: [digest(choice.candidates[0].artifact), digest('another')],
+    },
+  };
+  await expect(registerCohort(f.owner, '77', cmd)).rejects.toThrow('TEAM_COHORT_REQUIRED');
+  await pool.query(
+    "INSERT INTO billing_accounts(tenant_id,plan,interval,price_id,state,period_end) VALUES('77','team','month','price_fixture','active',now()+interval '30 days')",
+  );
+  const { cohort } = await registerCohort(f.owner, '77', cmd);
+  expect(await registerCohort(f.owner, '77', cmd)).toEqual({ cohort });
+  await expect(
+    registerCohort(f.owner, '77', { ...cmd, definition: { ...cmd.definition, currency: 'EUR' } }),
+  ).rejects.toThrow('FIXED_WINDOW_REQUIRED');
+  expect(await readCohort(f.owner, '77', cohort)).toMatchObject({
+    status: 'withheld',
+    reason: 'WAITING_FOR_14_DAY_OUTCOMES',
+  });
+  expect((await costOverview(f.owner, '77')).windows[0].id).toBe(cohort);
+  await expect(readCohort(f.reviewer, '77', cohort)).rejects.toThrow('INACCESSIBLE');
+  await pool.query(
+    "UPDATE cost_cohorts SET registered_at=now()-interval '2 days',starts_at=now()-interval '1 day',ends_at=now()+interval '13 days'",
+  );
+  const r = await createRun(f.owner, device.token, 'new-cohort-start', input, provider.connect);
+  await createRun(f.owner, device.token, 'new-cohort-start', input, provider.connect);
+  expect((await pool.query('SELECT enrolled FROM cost_cohorts')).rows[0].enrolled).toBe(1);
+  await pool.query("UPDATE cost_cohorts SET ends_at=now()-interval '15 days'");
+  expect(await readCohort(f.owner, '77', cohort)).toMatchObject({ reason: 'MINIMUM_TEN_STARTS_PER_OPTION' });
+  await pool.query('DELETE FROM effort_runs WHERE run_id=$1', [r.run]);
+  expect(await readCohort(f.owner, '77', cohort)).toMatchObject({
+    reason: 'INPUTS_WITHDRAWN_OR_UNAVAILABLE',
+  });
+});
+it('keeps required reviews held through provider throttling and recovers an equivalent failing check under contention', async () => {
+  const f = await stageAdmissionFixture();
+  await f.stage();
+  const { workAdmission } = await import('./admission'),
+    { ServiceError } = await import('../lib/staged-api');
+  const unavailable = () => Promise.reject(new ServiceError(429, 'FIXTURE_RATE_LIMIT'));
+  await expect(workAdmission('77', '90', unavailable)).rejects.toMatchObject({ status: 429 });
+  expect(f.checks.size).toBe(0);
+  expect(await f.poll()).toMatchObject({ state: 'idle' });
+  await f.wake();
+  const tick = await Promise.all(Array.from({ length: 8 }, () => f.poll()));
+  expect(tick.filter((t) => t.state === 'processed')).toHaveLength(1);
+  expect(tick.some((t) => t.conclusion === 'failure')).toBe(true);
+  expect(f.checks.size).toBe(1);
+  f.pull(7, f.allowed);
+  await f.wake();
+  expect(await f.poll()).toMatchObject({ conclusion: 'success' });
+});
+
+if (['full', 'smoke'].includes(process.env.TOKPOP_PRESSURE_DRILL ?? ''))
+  it(
+    'runs synthetic metering pressure alongside held and approved repository checks',
+    async () => {
+      const { f, input, choice } = await assertionRunFixture();
+      const { linkMeterDevice, createRun, recordRunChoice } = await import('./run-intake');
+      const { pressure } = await import('../ops/drills/meter-pressure');
+      const streams: import('../ops/drills/meter-pressure').LoadStream[] = [];
+      vi.stubEnv('TOKPOP_RUN_PROOF', '0');
+      await createOrganization(f.owner, '78');
+      await pool.query("INSERT INTO installation_routes VALUES('43','78')");
+      await pool.query(
+        "INSERT INTO app_installations(tenant_id,installation,app,generation,state) VALUES('78','43','8',1,'active')",
+      );
+      await pool.query("INSERT INTO installed_repositories VALUES('78','91','43',1,'staging')");
+      await pool.query(
+        "INSERT INTO repository_access VALUES('78',$1,$2,'91',1,'write',now()+interval '1 hour')",
+        [f.owner.userId, f.owner.generation],
+      );
+      await getDatabase().transaction((tx) =>
+        recordRunChoice(tx, {
+          ...choice,
+          scope: { ...choice.scope, tenant: '78', repository: '91', installation: '43' },
+        }),
+      );
+      for (const tenant of ['77', '78']) {
+        const device = await linkMeterDevice(f.owner, tenant);
+        for (let n = 0; n < 30; n++) {
+          const lease = await createRun(f.owner, device.token, 'pressure-' + n, { ...input, tenant });
+          streams.push({
+            tenant,
+            device: device.token,
+            next: 1,
+            lease,
+            source: input.source,
+            adapter: input.adapter,
+            model: input.model,
+            basis: input.basis,
+          });
+        }
+      }
+      // Alternate tenants each batch. Each stream stays within its real sequence and lease limits.
+      const interleaved = streams.slice(0, 30).flatMap((s, n) => [s, streams[n + 30]]);
+      const seconds = process.env.TOKPOP_PRESSURE_DRILL === 'full' ? 1800 : 8;
+      const result = await pressure(
+        interleaved,
+        async (n) => {
+          const denied = n % 2 === 0;
+          f.pull(7, denied ? f.denied : f.allowed);
+          await f.wake();
+          expect((await f.poll()).conclusion).toBe(denied ? 'failure' : 'success');
+        },
+        seconds,
+      );
+      const counts = (
+        await pool.query(
+          'SELECT tenant_id,count(*)::int n FROM usage_events GROUP BY tenant_id ORDER BY tenant_id',
+        )
+      ).rows;
+      expect(counts.map((r) => r.n)).toEqual([result.events / 2, result.events / 2]);
+      expect(Number((await pool.query('SELECT count(*) FROM run_gaps')).rows[0].count)).toBe(0);
+    },
+    32 * 60 * 1000,
+  );
+
+if (process.env.TOKPOP_BROWSER_DRILL === '1')
+  it('exercises the private receipt browser at phone width through local authentication, partial and verified proof, export and revocation', async () => {
+    const { f, input, choice, device, run, provider, tick, external, work } = await assertionRunFixture();
+    const { createRun, acceptBatch } = await import('./run-intake');
+    const { receiptBrowser } = await import('../ops/drills/receipt-browser');
+    const lease = await createRun(f.owner, device.token, 'assertion-fixture', input, provider.connect);
+    const base = (await import('../packages/decision-contracts/fixtures/v1/meter-replay.json')).default
+      .batches[0].events[0];
+    const event = {
+      ...base,
+      event: 'browser-fixture',
+      seq: 1,
+      rev: 1,
+      supersedes: null,
+      span: lease.span,
+      source: input.source,
+      model: input.model,
+      adapter: input.adapter,
+      basis: input.basis,
+      time_bucket_utc: choice.issued_at,
+      rate_key: null,
+    };
+    await acceptBatch(
+      run,
+      { tenant: '77', grant: lease.grant, device: device.token, ticket: lease.ticket, fence: 1 },
+      'browser-fixture',
+      async () =>
+        JSON.stringify({
+          schema: 'meter.batch.v1',
+          run,
+          stream: lease.stream,
+          grant_revision: 1,
+          batch: 'fixture',
+          first: 1,
+          last: 1,
+          events: [event],
+        }),
+    );
+    await receiptBrowser(f.owner, f.reviewer, run, async () => {
+      const final = f.commit(31, [f.base], ['approved-parser']);
+      await closeFixturePull(f, 7, final);
+      f.state.tip = final;
+      await tick();
+      provider.receipt(7, final, external);
+      expect(await work()).toMatchObject({ outcome: 'verified' });
+    });
+  }, 90000);
+
+if (process.env.TOKPOP_ADMISSION_DRILL === '1')
+  it('measures synthetic admission throughput for sustained heads and a one-minute burst', async () => {
+    const f = await stageAdmissionFixture();
+    await f.stage();
+    await f.poll();
+    const { performance } = await import('node:perf_hooks'),
+      { setTimeout: delay } = await import('node:timers/promises');
+    const { queueAdmission } = await import('./admission'),
+      { context } = await import('./tenant-authority');
+    let index = 0;
+    for (const rate of [5, 20]) {
+      const seconds = 60,
+        started = performance.now(),
+        latency: number[] = [];
+      for (let n = 0; n < rate * seconds; n++) {
+        const target = started + (n * 1000) / rate;
+        await delay(Math.max(0, target - performance.now()));
+        const denied = n % 2 === 0,
+          head = f.commit(++index + 1000, [f.base], [denied ? 'denied-parser' : 'approved-parser']);
+        f.pull(7, head);
+        await getDatabase().transaction(async (tx) => {
+          await context(tx, '77');
+          await queueAdmission(tx, '77', '90', 1, { kind: 'pull', number: 7 });
+        });
+        expect((await f.poll()).conclusion).toBe(denied ? 'failure' : 'success');
+        latency.push(Math.max(0, performance.now() - target));
+      }
+      const elapsed = (performance.now() - started) / 1000;
+      latency.sort((a, b) => a - b);
+      console.log(
+        JSON.stringify({
+          surface: 'loopback admission with provider double',
+          rate,
+          heads: latency.length,
+          elapsedSeconds: Math.round(elapsed * 100) / 100,
+          p95Ms: Math.ceil(latency[Math.ceil(latency.length * 0.95) - 1]),
+        }),
+      );
+      expect(elapsed).toBeLessThan(seconds * 1.05);
+    }
+  }, 190000);
+
+it('keeps held admissions independent during a metering storage outage and recovers one corrected receipt', async () => {
+  const { f, run, input, device, provider } = await assertionRunFixture();
+  vi.stubEnv('TOKPOP_RUN_RECEIPTS', '1');
+  const { createRun, acceptBatch } = await import('./run-intake'),
+    { readReceipt } = await import('./run-receipts');
+  const lease = await createRun(f.owner, device.token, 'assertion-fixture', input, provider.connect);
+  const event = {
+    ...(await import('../packages/decision-contracts/fixtures/v1/meter-replay.json')).default.batches[0]
+      .events[0],
+    event: 'offline-final',
+    rev: 1,
+    seq: 1,
+    supersedes: null,
+    span: lease.span,
+    attempt: 1,
+    segment: 1,
+    source: input.source,
+    adapter: input.adapter,
+    model: input.model,
+    basis: input.basis,
+    time_bucket_utc: new Date().toISOString(),
+    rate_key: null,
+  };
+  const batch = {
+    schema: 'meter.batch.v1',
+    run,
+    stream: lease.stream,
+    batch: 'offline-1',
+    first: 1,
+    last: 1,
+    grant_revision: 1,
+    events: [event],
+  };
+  const auth = { tenant: '77', grant: lease.grant, ticket: lease.ticket, device: device.token, fence: 1 };
+  const submit = () => acceptBatch(run, auth, 'offline-1', async () => JSON.stringify(batch));
+  const gate = await pool.connect();
+  let queued: ReturnType<typeof submit> | undefined;
+  try {
+    await gate.query('BEGIN');
+    await gate.query('LOCK TABLE usage_events IN ACCESS EXCLUSIVE MODE');
+    queued = submit();
+    const observed = async () =>
+      !!(
+        await pool.query(
+          "SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query LIKE '%usage_events%'",
+        )
+      ).rowCount;
+    for (let i = 0; i < 200 && !(await observed()); i++) await new Promise((r) => setTimeout(r, 10));
+    expect(await observed()).toBe(true);
+    f.pull(7, f.denied);
+    await f.wake();
+    expect((await f.poll()).conclusion).toBe('failure');
+  } finally {
+    await gate.query('ROLLBACK');
+    gate.release();
+    await queued;
+  }
+  expect((await submit()).accepted).toEqual([1, 1]);
+  const correction = {
+    ...event,
+    seq: 2,
+    rev: 2,
+    supersedes: 1,
+    units: { ...event.units, output: 0, reasoning_subset: 0 },
+  };
+  const start = Date.now();
+  await acceptBatch(run, auth, 'offline-2', async () =>
+    JSON.stringify({ ...batch, batch: 'offline-2', first: 2, last: 2, events: [correction] }),
+  );
+  expect(await readReceipt(f.owner, '77', run)).toMatchObject({
+    view: 'receipt',
+    usage: { events: 1, revisions: 2, quantities: { output: { known: '0' } } },
+  });
+  expect(Date.now() - start).toBeLessThan(60000);
+  f.pull(7, f.allowed);
+  await f.wake();
+  expect((await f.poll()).conclusion).toBe('success');
+});
+
+it('preserves a replacement checkout reservation across an uncertain provider response and enforces Free preview capacity', async () => {
+  const { f, api, provider, checkout } = await billingFixture();
+  const { startInstall, finishInstall } = await import('./github-installations');
+  const additional = async () =>
+    new URL(await startInstall(f.owner, '77', '91', 'staging')).searchParams.get('state')!;
+  const verify = async () => ({
+    owner: '77',
+    githubUser: 'fixture',
+    app: '8',
+    installation: '42',
+    repository: '91',
+  });
+  const pending = await additional();
+  await expect(finishInstall(f.owner, pending, '42', 'local-code', verify)).rejects.toThrow(
+    'PREVIEW_CAPACITY',
+  );
+  await checkout();
+  const first = (await pool.query('SELECT reservation FROM billing_accounts')).rows[0].reservation;
+  const tries: string[] = [];
+  const unstable = {
+    ...provider,
+    checkout: async (a: import('../lib/billing').Account) => {
+      if (a.session_id) return { id: a.session_id, url: null, status: 'expired' };
+      tries.push(a.reservation);
+      if (tries.length === 1) throw Error('Synthetic connection interrupted');
+      return { id: 'cs_replacement', url: 'https://checkout.stripe.com/c/pay/fixture', status: 'open' };
+    },
+  };
+  const again = () => api.startCheckout(f.owner, '77', { plan: 'pro', interval: 'year' }, unstable);
+  await expect(again()).rejects.toThrow('Synthetic connection interrupted');
+  expect(await again()).toMatchObject({ state: 'pending' });
+  expect(tries[0]).not.toBe(first);
+  expect(new Set(tries).size).toBe(1);
+  const { requirePaidPolicy } = await import('./billing-protection'),
+    { context } = await import('./tenant-authority');
+  const policy = (team: boolean) =>
+    getDatabase().transaction(async (tx) => {
+      await context(tx, '77');
+      await requirePaidPolicy(tx, '77', team);
+    });
+  await expect(policy(true)).rejects.toThrow('POLICY_EXPANSION_FROZEN');
+  await pool.query("UPDATE billing_accounts SET state='active',period_end=now()+interval '1 month'");
+  await expect(policy(false)).resolves.toBeUndefined();
+  await expect(policy(true)).rejects.toThrow('POLICY_EXPANSION_FROZEN');
+  await pool.query("UPDATE billing_accounts SET plan='team'");
+  await expect(policy(true)).resolves.toBeUndefined();
+});
+
+it('defers an unavailable billing event, reconciles the next one and retries the original exactly once', async () => {
+  const { api, provider, checkout, f } = await billingFixture();
+  await checkout();
+  const event = { id: 'evt_a', kind: 'invoice.paid', customer: 'cus_fixture', charge: null };
+  await api.enqueueBilling(event);
+  await api.enqueueBilling({ ...event, id: 'evt_b' });
+  let down = true;
+  const flaky = {
+    ...provider,
+    current: async (...args: Parameters<typeof provider.current>) => {
+      if (down) throw Error('fixture temporarily unavailable');
+      return provider.current(...args);
+    },
+  };
+  expect(await api.workBilling(flaky)).toBe('deferred');
+  expect(await api.readBilling(f.owner, '77')).toMatchObject({ state: 'pending', invoices: [] });
+  down = false;
+  expect(await api.workBilling(flaky)).toBe('reconciled');
+  expect(await api.workBilling(flaky)).toBe('idle');
+  const queued = (
+    await pool.query(
+      "SELECT attempts,processed_at,received_at,retry_at FROM billing_events WHERE event_id='evt_a'",
+    )
+  ).rows[0];
+  expect(queued.attempts).toBe(1);
+  expect(queued.processed_at).toBeNull();
+  expect(queued.retry_at > queued.received_at).toBe(true);
+  await pool.query("UPDATE billing_events SET retry_at=now() WHERE event_id='evt_a'");
+  expect(await api.workBilling(flaky)).toBe('reconciled');
+  expect(await api.workBilling(flaky)).toBe('idle');
+  expect((await api.readBilling(f.owner, '77')).invoices).toHaveLength(1);
+});
+
+it('enforces tenant isolation for billing, withdrawals, charges and cohort access under the application role', async () => {
+  const [user, other] = await accounts();
+  await createOrganization(user, '77');
+  await createOrganization(other, '78');
+  const tx = await pool.connect(),
+    role = 'r_' + randomUUID().replaceAll('-', '');
+  const tables = [
+    'billing_accounts',
+    'billing_notices',
+    'billing_receipts',
+    'protected_slots',
+    'tenant_closures',
+    'privacy_exports',
+    'run_withdrawals',
+    'transfer_withdrawals',
+    'charge_adjustments',
+    'charge_windows',
+    'charge_line_sources',
+    'charge_bindings',
+    'charge_scope_claims',
+    'receipt_cost_grants',
+    'cohort_starts',
+    'cost_cohorts',
+  ];
+  try {
+    await tx.query('BEGIN');
+    const policies = await tx.query(
+      "SELECT relname FROM pg_class JOIN pg_namespace n ON n.oid=relnamespace WHERE n.nspname='public' AND relname=ANY($1::text[]) AND relrowsecurity AND relforcerowsecurity",
+      [tables],
+    );
+    expect(policies.rows.map((r) => r.relname).sort()).toEqual([...tables].sort());
+    await tx.query(
+      "INSERT INTO billing_accounts(tenant_id,plan,interval,price_id) VALUES ('77','pro','month','price_fixture'),('78','team','month','price_fixture')",
+    );
+    await tx.query('CREATE ROLE ' + role + ' NOSUPERUSER NOBYPASSRLS');
+    await tx.query('GRANT SELECT,UPDATE ON billing_accounts TO ' + role);
+    await tx.query('SET LOCAL ROLE ' + role);
+    expect((await tx.query('SELECT plan FROM billing_accounts')).rows).toEqual([]);
+    await tx.query("SELECT set_config('tokpop.tenant','77',true)");
+    expect((await tx.query('SELECT plan FROM billing_accounts')).rows).toEqual([{ plan: 'pro' }]);
+    expect((await tx.query("UPDATE billing_accounts SET plan='pro' WHERE tenant_id='78'")).rowCount).toBe(0);
+    await tx.query("SELECT set_config('tokpop.tenant','78',true)");
+    expect((await tx.query('SELECT plan FROM billing_accounts')).rows).toEqual([{ plan: 'team' }]);
+  } finally {
+    await tx.query('ROLLBACK');
+    tx.release();
+  }
+});
+
+it('requires the owner to release excess targets before a lower-capacity reactivation', async () => {
+  const { f, api, checkout } = await billingFixture();
+  await checkout();
+  await pool.query(
+    "UPDATE billing_accounts SET state='ended',ended_at=now(),plan='team' WHERE tenant_id='77'",
+  );
+  await pool.query(
+    "INSERT INTO protected_slots(tenant_id,repository,installation,target,generation) VALUES('77','90','42','staging',1),('77','91','42','staging',1)",
+  );
+  await expect(checkout()).rejects.toThrow('RELEASE_EXCESS_TARGETS');
+  expect(await api.readBilling(f.owner, '77')).toMatchObject({ state: 'safety', plan: 'team', occupied: 2 });
 });

@@ -67,3 +67,16 @@ it('gates private coverage and assertion routes before access and checks the ori
     expect((await repository.POST(cross,{params})).status).toBe(403);
   } finally {vi.unstubAllEnvs();}
 });
+
+it('closes billing, finance, privacy and private cost views before any session, body or database read',async()=>{
+  for(const flag of ['BILLING_TEST','PRICE_IMPORT','PRIVACY_OPS','RUN_RECEIPTS','COST_COHORTS']) vi.stubEnv('TOKPOP_'+flag,'0');
+  const req=new Request('https://fixture.invalid'),ctx={params:Promise.resolve({tenant:'77',run:'invalid'})};
+  try {
+    const billing=await import('./billing/[tenant]/route'),webhook=await import('./webhooks/stripe/route');
+    const privacy=await import('./privacy/[tenant]/route'),finance=await import('./finance/[tenant]/route');
+    const costs=await import('./costs/[tenant]/route'),receipt=await import('./receipts/[tenant]/[run]/route');
+    for(const response of await Promise.all([billing.GET(req,ctx),billing.POST(req,ctx),webhook.POST(req),privacy.POST(req,ctx),finance.POST(req,ctx),costs.GET(req,ctx),costs.POST(req,ctx),receipt.GET(req,ctx)])) {
+      expect(response.status).toBe(404);expect(response.headers.get('cache-control')).toContain('no-store');
+    }
+  } finally {vi.unstubAllEnvs();}
+});

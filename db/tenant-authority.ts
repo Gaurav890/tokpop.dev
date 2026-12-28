@@ -9,7 +9,7 @@ export const unavailable = () => new Error('Resource unavailable.');
 
 export async function context(client: PoolClient, tenant: string) {
   if (!tenant) throw unavailable();
-  await client.query("SELECT set_config('tokpop.tenant',$1,true)", [tenant]);
+  await client.query("SELECT set_config('tokpop.tenant',$1,true),set_config('tokpop.coverage',$2,true)", [tenant, process.env.TOKPOP_COVERAGE === '1' || process.env.TOKPOP_RUN_PROOF === '1' ? '1' : '0']);
 }
 function roleAllows(role: string, capability: Capability) {
   if (['owner', 'editor', 'reviewer', 'member'].includes(role)) return true;

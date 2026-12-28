@@ -51,3 +51,19 @@ it('keeps disabled repository workflows closed before session or storage access'
     vi.unstubAllEnvs();
   }
 });
+
+it('gates private coverage and assertion routes before access and checks the origin of writes', async () => {
+  const coverage = await import('./coverage/[tenant]/route');
+  const repository = await import('./repositories/[tenant]/[repository]/[section]/route');
+  const req = new Request('https://fixture.invalid/'), cross = new Request(req, {method:'POST',headers:{origin:'https://another.invalid'}});
+  const params=Promise.resolve({tenant:'77',repository:'90',section:'assertions'});
+  try {
+    vi.stubEnv('TOKPOP_GITHUB_APP','1');vi.stubEnv('TOKPOP_PREVIEW','1');
+    vi.stubEnv('TOKPOP_COVERAGE','0');vi.stubEnv('TOKPOP_RUN_PROOF','0');
+    expect((await coverage.GET(req,{params})).status).toBe(404);
+    expect((await repository.GET(req,{params})).status).toBe(404);
+    vi.stubEnv('TOKPOP_COVERAGE','1');vi.stubEnv('TOKPOP_RUN_PROOF','1');
+    expect((await coverage.POST(cross,{params})).status).toBe(403);
+    expect((await repository.POST(cross,{params})).status).toBe(403);
+  } finally {vi.unstubAllEnvs();}
+});

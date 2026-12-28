@@ -206,7 +206,7 @@ export async function publishSnapshot(client, digest) {
     ]);
 }
 export async function withdrawSnapshot(client, digest, reason = 'operator_withdrawal') {
-  if (!['operator_withdrawal', 'methodology_change', 'fixture_exposure', 'artifact_drift'].includes(reason))
+  if (!['operator_withdrawal', 'methodology_change', 'fixture_exposure', 'artifact_drift', 'security_withdrawal'].includes(reason))
     throw Error('Invalid withdrawal reason.');
   const { rows } = await client.query('SELECT cell FROM evidence_snapshots WHERE digest=$1 FOR UPDATE', [
     digest,

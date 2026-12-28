@@ -6,9 +6,10 @@ export const permissions = Object.freeze({
   checks: 'write',
 });
 export const events = ['pull_request', 'push', 'check_run', 'check_suite', 'repository'];
-export function requestedPermissions(queue, ruleEvents) {
+export function requestedPermissions(queue, ruleEvents, actions = false) {
   return {
     ...permissions,
+    ...(actions && { actions: 'read' }),
     ...(queue && { merge_queues: 'read' }),
     ...(ruleEvents && { administration: 'read' }),
   };
@@ -19,6 +20,7 @@ export function registration(
   name = 'Tokpop Staging',
   queue = process.env.TOKPOP_MERGE_QUEUE === '1',
   ruleEvents = process.env.TOKPOP_RULE_EVENTS === '1',
+  actions = process.env.TOKPOP_RUN_PROOF === '1' && process.env.TOKPOP_ASSERTION_ACTIONS === '1',
 ) {
   const base = new URL(origin);
   if (!/^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/.test(org) || base.protocol !== 'https:' || base.origin !== origin)
@@ -32,7 +34,7 @@ export function registration(
     webhook_url: origin + '/api/v2/webhooks/github',
     request_oauth_on_install: 'true',
     'callback_urls[]': origin + '/api/v2/installations/callback',
-    ...requestedPermissions(queue, ruleEvents),
+    ...requestedPermissions(queue, ruleEvents, actions),
   };
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   for (const event of [

@@ -1,3 +1,4 @@
+import { registerAssertion, readRunProof } from '@/db/run-assertions';
 import { currentGitHubUser } from '@/lib/auth';
 import { failure, reply, staged, reject, jsonBody, sameOrigin } from '@/lib/staged-api';
 import { reviewAction, reviewWorkspace, reviewAudit } from '@/db/review-cases';
@@ -13,11 +14,18 @@ async function route(req: Request, ctx: Route) {
     staged('PREVIEW');
     staged('GITHUB_APP');
     const { tenant, repository, section } = await ctx.params;
+    if (section === 'assertions') staged('RUN_PROOF');
     if (section === 'admission') staged('ADMISSION');
     if (section === 'reconciliation') staged('RECONCILE');
     if (req.method === 'POST') sameOrigin(req);
     const u = await currentGitHubUser();
     if (!u) reject(401, 'UNAUTHENTICATED');
+    if (section === 'assertions')
+      return reply(
+        req.method === 'POST'
+          ? await registerAssertion(u, tenant, repository, await jsonBody(req, 1024))
+          : await readRunProof(u, tenant, repository, new URL(req.url).searchParams.get('run') ?? ''),
+      );
     if (section === 'reconciliation' && req.method === 'GET')
       return reply(await reconciliationStatus(u, tenant, repository));
     if (section === 'admission')

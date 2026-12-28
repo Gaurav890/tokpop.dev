@@ -47,6 +47,9 @@ export function requireStaging(env) {
         'TOKPOP_MERGE_QUEUE',
         'TOKPOP_RULE_EVENTS',
         'TOKPOP_RECONCILE',
+        'TOKPOP_COVERAGE',
+        'TOKPOP_RUN_PROOF',
+        'TOKPOP_ASSERTION_ACTIONS',
       ].some((k) => env[k] === '1')) ||
     (!fixture && providerSecrets.some((k) => env[k]))
   )
@@ -102,6 +105,14 @@ export function decisionStagingRequest(method, path, env, fixture) {
     return 'fixture';
   if (env.TOKPOP_PREVIEW !== '1') return null;
   const repo = '/api/v2/repositories/' + fixture.organization + '/' + fixture.repository;
+  if (
+    env.TOKPOP_COVERAGE === '1' &&
+    ((path === '/api/v2/coverage/' + fixture.organization && ['GET', 'POST'].includes(method)) ||
+      (path === '/org/' + fixture.organization + '/overview' && method === 'GET'))
+  )
+    return 'fixture';
+  if (env.TOKPOP_RUN_PROOF === '1' && path === repo + '/assertions' && ['GET', 'POST'].includes(method))
+    return 'fixture';
   if (env.TOKPOP_RECONCILE === '1' && path === repo + '/reconciliation' && method === 'GET') return 'fixture';
   if (env.TOKPOP_ADMISSION === '1' && path === repo + '/admission' && ['POST', 'GET'].includes(method))
     return 'fixture';

@@ -2002,3 +2002,506 @@ it('requires fresh staging after a target change or reinstall and keeps prior hi
     (await pool.query('SELECT enrollment_epoch,generation FROM installed_repositories')).rows[0],
   ).toEqual({ enrollment_epoch: 4, generation: 1 });
 });
+
+it('measures a hundred distinct landed choices with the same filters and pagination as the private drilldown', async () => {
+  vi.stubEnv('TOKPOP_COVERAGE', '1');
+  const f = await stageAdmissionFixture();
+  await f.stage();
+  await startReconciliation(f);
+  const { organizationCoverage, recordReviewTime } = await import('./coverage');
+  const { measureLanding } = await import('./coverage-observations');
+  const { getDatabase } = await import('./client');
+  const { previewDiff, currentPull } = await import('../lib/preview-github');
+  const { context } = await import('./tenant-authority');
+  f.pull(7, f.allowed);
+  await f.poll();
+  const change = (await previewDiff(f.repo, f.e, (await currentPull(f.repo, f.e, 7))!)).changes[0];
+  const changes = Array.from({ length: 100 }, (_, i) => ({ ...change, name: 'unit-' + i }));
+  const run = (await pool.query('SELECT id,proof FROM admission_runs ORDER BY evaluated_at DESC LIMIT 1'))
+    .rows[0];
+  const choices = changes.map((_, i) => (i < 60 ? 'choice-' + i : null));
+  const items = changes.map((_, i) => ({
+    result: 'allow',
+    reasons: [i < 60 ? 'EXACT_MATCH' : i < 80 ? 'APPROVED_REUSE' : 'SCOPED_EXCEPTION'],
+  }));
+  await pool.query('UPDATE admission_runs SET proof=$2 WHERE id=$1', [
+    run.id,
+    { ...run.proof, decisions: choices, items },
+  ]);
+  await pool.query(`INSERT INTO decision_records(tenant_id,repository,decision,actor,input,result,created_at,client_source)
+    SELECT '77','90','choice-'||i,'fixture','{}','{"receipt":{"scope":{"task":"csv.parse@1"},"action":"select"}}',now()-interval '1 hour','linked-client' FROM generate_series(0,59) i`);
+  await pool.query(`INSERT INTO coverage_proposals(tenant_id,repository,generation,pr,importer,name,first_seen_at,failed_at,fixed_at)
+    SELECT '77','90',1,7,'.','unit-'||i,now()-interval '15 minutes',now()-interval '10 minutes',now()-interval '5 minutes' FROM generate_series(0,59) i`);
+  const merged = new Date().toISOString(),
+    keys = ['77', '90', 1, 1];
+  await getDatabase().transaction(async (tx) => {
+    await context(tx, '77');
+    for (const [i, rows] of [changes.slice(0, 85), changes.slice(85)].entries()) {
+      const measurements = await measureLanding(
+        tx,
+        f.e,
+        1,
+        i ? [] : [{ number: 7, time: merged }],
+        rows,
+        i ? null : run.id,
+      );
+      await tx.query(
+        'INSERT INTO landed_changes(tenant_id,repository,generation,epoch,landed_oid,before_oid,outcome,record) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
+        [
+          ...keys,
+          f.oid(70 + i),
+          f.base,
+          i ? 'unverified' : 'admitted',
+          { changes: rows, measurements, reason: i ? 'UNVERIFIED_PUSH' : null, issues: [], prs: [] },
+        ],
+      );
+    }
+  });
+  await recordReviewTime(f.owner, '77', { op: 'baseline', repository: '90', minutes: 16, samples: 20 });
+  await recordReviewTime(f.owner, '77', {
+    op: 'review',
+    repository: '90',
+    minutes: 4,
+    epoch: 1,
+    oid: f.oid(70),
+    importer: '.',
+    name: 'unit-0',
+  });
+  const report = await organizationCoverage(f.owner, '77', {});
+  expect(report).toMatchObject({
+    total: 100,
+    admitted: 85,
+    earlyPercent: 60,
+    admissionPercent: 85,
+    counts: { early: 60, review: 20, exception: 5, unmatched: 15 },
+    times: { fix_samples: 60, fix_minutes: 5, review_samples: 1, review_minutes: 4 },
+    targets: [{ baselineMinutes: 16, sampleCount: 20 }],
+  });
+  expect(report.changes).toHaveLength(50);
+  const next = await organizationCoverage(f.owner, '77', { page: 2 });
+  expect(new Set([...report.changes, ...next.changes].map((c) => c.name)).size).toBe(100);
+  expect(
+    await organizationCoverage(f.owner, '77', {
+      task: 'csv.parse@1',
+      source: 'linked-client',
+      target: 'staging',
+      category: 'early',
+    }),
+  ).toMatchObject({ total: 60, earlyPercent: 100 });
+  const past = await organizationCoverage(f.owner, '77', { from: '2002-01-01', to: '2002-01-01' });
+  expect(past).toMatchObject({ total: 0, admissionPercent: null, changes: [] });
+  await expect(organizationCoverage(f.owner, '77', { repository: '999' })).rejects.toThrow('INACCESSIBLE');
+  await expect(
+    recordReviewTime(f.reviewer, '77', { op: 'baseline', repository: '90', minutes: 1, samples: 1 }),
+  ).rejects.toThrow('OWNER_REQUIRED');
+  await pool.query(
+    "INSERT INTO branch_alerts(tenant_id,repository,generation,id,reason,before_oid,head_oid,epoch) VALUES ('77','90',1,'gap','HISTORY_UNAVAILABLE',$1,$2,1)",
+    [f.base, f.oid(71)],
+  );
+  expect(await organizationCoverage(f.owner, '77', {})).toMatchObject({
+    total: 100,
+    earlyPercent: null,
+    admissionPercent: null,
+    gaps: [{ reason: 'HISTORY_UNAVAILABLE' }],
+  });
+  await pool.query(
+    "INSERT INTO installed_repositories(tenant_id,repository,installation,generation,target) VALUES('77','91','42',1,'other')",
+  );
+  await pool.query(
+    "INSERT INTO repository_access VALUES('77',$1,$2,'91',1,'write',now()+interval '1 hour')",
+    [f.owner.userId, f.owner.generation],
+  );
+  await pool.query(
+    "INSERT INTO branch_cursors(tenant_id,repository,generation,target,cursor_oid,inventory) VALUES('77','91',1,'other',$1,$2)",
+    [f.base, { issues: [], items: [] }],
+  );
+  await pool.query(
+    "INSERT INTO landed_changes(tenant_id,repository,generation,epoch,landed_oid,before_oid,outcome,record) VALUES('77','91',1,1,$1,$2,'admitted',$3)",
+    [f.oid(72), f.base, { changes: [change], issues: [], prs: [] }],
+  );
+  expect(await organizationCoverage(f.owner, '77', { target: 'other' })).toMatchObject({
+    total: 1,
+    admissionPercent: 100,
+    earlyPercent: null,
+    unknownTiming: 1,
+    counts: { timing_unknown: 1 },
+    changes: [{ repository: '91' }],
+  });
+  expect(await organizationCoverage(f.reviewer, '77', {})).toMatchObject({ total: 100 });
+});
+
+it('records proposal failures and corrections, historical rules, bypass, reversals and no-op operational load', async () => {
+  vi.stubEnv('TOKPOP_COVERAGE', '1');
+  const f = await stageAdmissionFixture();
+  await f.stage();
+  await f.poll();
+  const { tick } = await startReconciliation(f);
+  f.pull(7, f.allowed);
+  await f.wake();
+  await f.poll();
+  expect(
+    (await pool.query('SELECT name,first_seen_at,failed_at FROM coverage_proposals ORDER BY name')).rows,
+  ).toEqual([
+    expect.objectContaining({ name: 'approved-parser', failed_at: null }),
+    expect.objectContaining({ name: 'denied-parser', failed_at: expect.any(Date) }),
+  ]);
+  const squash = f.commit(21, [f.base], ['approved-parser']);
+  await closeFixturePull(f, 7, squash);
+  f.state.tip = squash;
+  await tick();
+  const remove = f.commit(22, [squash], []);
+  f.state.tip = remove;
+  await tick();
+  const noop = f.commit(23, [remove], []);
+  f.state.tip = noop;
+  await tick();
+  await tick();
+  const { organizationCoverage } = await import('./coverage');
+  const report = await organizationCoverage(f.owner, '77', {});
+  expect(report).toMatchObject({
+    total: 1,
+    admitted: 1,
+    counts: { review: 1, revert: 1, noop: 1 },
+    required: 0,
+    gaps: [],
+  });
+  expect((await pool.query('SELECT count(*)::int AS n FROM coverage_rules')).rows[0].n).toBeGreaterThan(0);
+});
+
+async function assertionRunFixture(workflow = false) {
+  vi.stubEnv('TOKPOP_RUN_PROOF', '1');
+  vi.stubEnv('TOKPOP_RUN_SHARE', '1');
+  vi.stubEnv('TOKPOP_METER_SECRET', 'local-fixture-independent-run-credentials');
+  const f = await stageAdmissionFixture();
+  f.pull(7, f.allowed);
+  await f.stage();
+  await f.poll();
+  const { tick } = await startReconciliation(f);
+  const { assertionFixture, assertionDeclaration } = await import('./fixtures/assertion-provider');
+  const provider = assertionFixture(f.repo);
+  if (workflow) {
+    vi.stubEnv('TOKPOP_ASSERTION_ACTIONS', '1');
+    provider.state.definition = {
+      ...assertionDeclaration,
+      kind: 'workflow',
+      workflow_id: '31',
+      workflow_path: '.github/workflows/application.yml',
+      step: 'Run quoted case',
+    };
+  }
+  const { registerAssertion, readRunProof } = await import('./run-assertions');
+  const { workRunProof } = await import('./run-proof');
+  await expect(
+    registerAssertion(f.reviewer, '77', '90', { task: 'csv.parse@1' }, provider.connect),
+  ).rejects.toThrow('OWNER_REQUIRED');
+  await registerAssertion(f.owner, '77', '90', { task: 'csv.parse@1' }, provider.connect);
+  const { recordRunChoice, linkMeterDevice, createRun } = await import('./run-intake');
+  const { currentPull, previewDiff } = await import('../lib/preview-github');
+  const artifact = (await previewDiff(f.repo, f.e, (await currentPull(f.repo, f.e, 7))!)).changes[0].after!
+    .artifact;
+  const v = (await import('../packages/decision-contracts/fixtures/v1/decision-vectors.json')).default;
+  const choice = {
+    ...v.envelope,
+    action: 'select',
+    selected_id: v.candidates.eligible.artifact_id,
+    candidate_set_complete: true,
+    reasons: ['MANDATORY_PASS'],
+    scope: {
+      ...v.envelope.scope,
+      tenant: '77',
+      repository: '90',
+      installation: '42',
+      actor: f.owner.userId,
+      target: 'staging',
+      base_oid: f.base,
+      importer: '.',
+    },
+    issued_at: new Date(Date.now() - 1000).toISOString(),
+    expires_at: new Date(Date.now() + 60000).toISOString(),
+    candidates: [
+      {
+        ...v.candidates.eligible,
+        artifact,
+        evidence: {
+          ...v.candidates.eligible.evidence,
+          observed_at: new Date(Date.now() - 86400000).toISOString(),
+          expires_at: new Date(Date.now() + 86400000).toISOString(),
+        },
+      },
+    ],
+  };
+  await getDatabase().transaction((tx) => recordRunChoice(tx, choice));
+  const device = await linkMeterDevice(f.owner, '77');
+  const { source, adapter, model, basis } = (await import('../packages/decision-contracts/fixtures/v1/meter-replay.json')).default.spans[0];
+  const input = {
+    tenant: '77',
+    decision: choice.decision_id,
+    source,
+    adapter,
+    model,
+    basis,
+    share: true,
+  };
+  await pool.query(
+    "INSERT INTO meter_source_catalog(source,adapter,model,active) VALUES($1,$2,$3,true) ON CONFLICT DO NOTHING",
+    [source, adapter, model],
+  );
+  const run = (await createRun(f.owner, device.token, 'assertion-fixture', input, provider.connect)).run;
+  await pool.query(
+    "INSERT INTO decision_records(tenant_id,decision,repository,actor,input,result) VALUES('77',$1,'90',$2,'{}',$3)",
+    [choice.decision_id, f.owner.userId, { receipt: choice, evidence: [] }],
+  );
+  await pool.query(
+    "INSERT INTO decision_bindings(tenant_id,decision,repository,pr,head_oid,importer,task,state,recheck_at) VALUES('77',$1,'90',7,$2,'.','csv.parse@1','bound',now())",
+    [choice.decision_id, f.allowed],
+  );
+  const view = () => readRunProof(f.owner, '77', '90', run);
+  const work = () => workRunProof('77', '90', run, provider.connect);
+  const external = (await view()).externalId!;
+  return { f, tick, provider, run, choice, work, view, external, input, device };
+}
+it('verifies only the trusted final artifact and assertion, preserves failed attempts and reports a subsequent reversal', async () => {
+  const { f, tick, provider: p, run, choice, work, view, external } = await assertionRunFixture();
+  expect(await work()).toMatchObject({ outcome: 'unknown', reason: 'ASSERTION_UNVERIFIED' });
+  p.receipt(1, f.allowed, external, 'success', { app: { id: 8 } });
+  p.receipt(2, f.denied, external);
+  p.receipt(3, f.allowed, 'unrelated-run');
+  expect(await work()).toMatchObject({ outcome: 'unknown' });
+  p.receipt(4, f.allowed, external, 'neutral');
+  expect(await work()).toMatchObject({ outcome: 'unknown' });
+  p.receipt(5, f.allowed, external, 'failure');
+  expect(await work()).toMatchObject({
+    outcome: 'assertion_failed',
+    reason: 'ASSERTION_FAILED_CAUSE_UNKNOWN',
+  });
+  p.receipt(6, f.allowed, external);
+  expect(await work()).toMatchObject({ outcome: 'awaiting_merge' });
+  p.changedTests.add(f.allowed);
+  expect(await work()).toMatchObject({ reason: 'ASSERTION_INPUT_CHANGED' });
+  p.changedTests.clear();
+  const final = f.commit(31, [f.base], ['approved-parser']);
+  await closeFixturePull(f, 7, final);
+  f.state.tip = final;
+  await tick();
+  expect(await work()).toMatchObject({ outcome: 'unknown' });
+  p.receipt(7, final, external);
+  expect(await work()).toMatchObject({ outcome: 'verified', durability: 'observing' });
+  await work();
+  expect(await view()).toMatchObject({
+    outcome: 'verified',
+    delivery: { oid: final, tested: final, check: '7' },
+  });
+  expect((await view()).checks.map((c) => c.conclusion)).toEqual(['unknown', 'fail', 'pass', 'pass']);
+  const reversal = f.commit(32, [final], []);
+  f.state.tip = reversal;
+  await tick();
+  expect(await work()).toMatchObject({ outcome: 'verified', durability: 'reversed' });
+  expect(
+    (await pool.query('SELECT count(*)::int AS n FROM effort_runs WHERE decision=$1', [choice.decision_id]))
+      .rows[0].n,
+  ).toBe(1);
+  const { revokeRun } = await import('./run-intake');
+  await revokeRun(f.owner, '77', run);
+  expect(await work()).toMatchObject({ state: 'idle' });
+  await expect(view()).rejects.toThrow('INACCESSIBLE');
+});
+it('attributes an equal-tree queue remap only to the registered workflow, repository, job and expected test', async () => {
+  const { f, tick, provider: p, work, view } = await assertionRunFixture(true);
+  p.state.workflowHead = f.allowed;
+  p.receipt(41, f.allowed, '');
+  p.state.step = 'Generic build';
+  expect(await work()).toMatchObject({ outcome: 'unknown' });
+  // A rerun gets a distinct immutable provider check ID.
+  p.state.step = 'Run quoted case';
+  p.state.workflowId = 999;
+  p.receipt(42, f.allowed, '');
+  expect(await work()).toMatchObject({ outcome: 'unknown' });
+  p.state.workflowId = 31;
+  p.state.workflowRepo = 91;
+  p.receipt(43, f.allowed, '');
+  expect(await work()).toMatchObject({ outcome: 'unknown' });
+  p.checks.clear();
+  p.state.workflowRepo = 90;
+  p.receipt(44, f.allowed, '');
+  expect(await work()).toMatchObject({ outcome: 'awaiting_merge' });
+  const other = f.commit(70, [f.base], []);
+  f.pull(8, other);
+  await f.stage();
+  await f.wake();
+  await f.poll();
+  await f.poll();
+  const mid = f.commit(71, [f.base, f.allowed], ['approved-parser']),
+    head = f.commit(72, [mid, other], ['approved-parser']),
+    ref = 'refs/heads/gh-readonly-queue/staging/pr-8-' + head;
+  f.refs.set(ref, head);
+  f.state.queueRows = [
+    {
+      baseCommit: { oid: f.base },
+      headCommit: { oid: mid },
+      pullRequest: { number: 7, headRefOid: f.allowed, baseRefName: 'staging' },
+    },
+    {
+      baseCommit: { oid: mid },
+      headCommit: { oid: head },
+      pullRequest: { number: 8, headRefOid: other, baseRefName: 'staging' },
+    },
+  ];
+  await deliverFixture('merge_group', {
+    action: 'checks_requested',
+    merge_group: { base_ref: 'refs/heads/staging', base_sha: f.base, head_ref: ref, head_sha: head },
+  });
+  for (let i = 0; i < 3; i++) await f.poll();
+  await closeFixturePull(f, 7, mid);
+  await closeFixturePull(f, 8, head);
+  f.state.tip = head;
+  await tick();
+  await tick();
+  p.aliases.set(head, f.allowed);
+  expect(await work()).toMatchObject({ outcome: 'verified' });
+  expect(await view()).toMatchObject({ delivery: { oid: head, tested: f.allowed, workflow: '88' } });
+});
+it('withholds proof for missing permission, intervening history and late results and leaves pre-registration runs unknown', async () => {
+  const { f, provider: p, work, view, run, external, input, device } = await assertionRunFixture();
+  p.state.permission = false;
+  expect(await work()).toMatchObject({ state: 'deferred' });
+  expect(await view()).toMatchObject({ outcome: 'unknown' });
+  p.state.permission = true;
+  await pool.query(
+    "INSERT INTO branch_alerts(tenant_id,repository,generation,id,reason,before_oid,head_oid,epoch) VALUES('77','90',1,'fixture-gap','HISTORY_UNAVAILABLE',$1,$1,1)",
+    [f.base],
+  );
+  expect(await work()).toMatchObject({ reason: 'INCOMPLETE_HISTORY' });
+  await pool.query("DELETE FROM branch_alerts WHERE id='fixture-gap'");
+  p.receipt(11, f.allowed, external);
+  await pool.query("UPDATE run_assertions SET anchor_at=now()-interval '15 days' WHERE run_id=$1", [run]);
+  expect(await work()).toMatchObject({ outcome: 'no_delivery' });
+  await pool.query("DELETE FROM assertion_registrations WHERE repository='90'");
+  const { createRun } = await import('./run-intake'),
+    { registerAssertion, readRunProof } = await import('./run-assertions');
+  const unregistered = await createRun(f.owner, device.token, 'without-verifier', input, p.connect);
+  await registerAssertion(f.owner, '77', '90', { task: 'csv.parse@1' }, p.connect);
+  expect(await readRunProof(f.owner, '77', '90', unregistered.run)).toMatchObject({
+    outcome: 'unknown',
+    reason: 'NO_BASELINE_VERIFIER',
+  });
+  await pool.query("UPDATE app_installations SET state='suspended' WHERE installation='42'");
+  await expect(view()).rejects.toThrow();
+  await expect(work()).rejects.toThrow('INSTALLATION_INACTIVE');
+});
+
+it('keeps the pre-merge required-rule snapshot and keeps transitive work outside the choice denominator', async () => {
+  vi.stubEnv('TOKPOP_COVERAGE', '1');
+  const f = await stageAdmissionFixture();
+  await f.stage();
+  await f.poll();
+  const fail = (await pool.query("SELECT id FROM admission_runs WHERE conclusion='failure'")).rows[0].id;
+  f.pull(7, f.allowed);
+  await f.wake();
+  await f.poll();
+  const pass = (await pool.query("SELECT id FROM admission_runs WHERE conclusion='success'")).rows[0].id;
+  const { configureAdmission } = await import('./admission');
+  await configureAdmission(
+    f.owner,
+    '77',
+    '90',
+    { op: 'verify_admission', failure: fail, success: pass, blocked: true },
+    f.connect,
+  );
+  const { tick } = await startReconciliation(f),
+    head = f.commit(27, [f.base], ['approved-parser']);
+  await closeFixturePull(f, 7, head);
+  f.state.tip = head;
+  await tick();
+  const { organizationCoverage } = await import('./coverage');
+  await getDatabase().transaction(async (tx) => {
+    const { context } = await import('./tenant-authority');
+    await context(tx, '77');
+    await tx.query(
+      "UPDATE admission_targets SET rule_checked_at=null,canary_proof=null WHERE repository='90'",
+    );
+  });
+  const change = (
+    await pool.query("SELECT record->'changes'->0 AS c FROM landed_changes WHERE landed_oid=$1", [head])
+  ).rows[0].c;
+  const after = structuredClone(change.after);
+  after.artifact.closure_digest = 'b'.repeat(64);
+  await pool.query(
+    "INSERT INTO landed_changes(tenant_id,repository,generation,epoch,landed_oid,before_oid,outcome,record) VALUES('77','90',1,1,$1,$2,'incomplete',$3)",
+    [
+      f.oid(28),
+      head,
+      {
+        changes: [{ ...change, kind: 'update', before: change.after, after }],
+        issues: ['CLOSURE_CHANGED'],
+        inventory_complete: true,
+      },
+    ],
+  );
+  const report = await organizationCoverage(f.owner, '77', { repository: '90' });
+  expect(report).toMatchObject({
+    total: 1,
+    required: 1,
+    requiredPercent: 100,
+    counts: { review: 1, transitive: 1 },
+    targets: [{ fresh: false }],
+  });
+  expect(report.rules.some((r) => r.checked_at === null)).toBe(true);
+  expect(await organizationCoverage(f.owner, '77', { category: 'transitive' })).toMatchObject({
+    total: 0,
+    required: 0,
+    requiredPercent: null,
+  });
+});
+it('preserves the proof window across delayed observation and keeps switches and security withdrawals separate', async () => {
+  const { f, tick, provider: p, work, view, run, external } = await assertionRunFixture();
+  const end = f.commit(45, [f.base], ['approved-parser']);
+  await closeFixturePull(f, 7, end);
+  f.state.tip = end;
+  await tick();
+  const ago = (n: number) => new Date(Date.now() - n * 86400000).toISOString(),
+    mergeAt = ago(3);
+  await pool.query('UPDATE run_assertions SET anchor_at=$2 WHERE run_id=$1', [run, ago(16)]);
+  await pool.query('UPDATE decision_bindings SET created_at=$1', [ago(6)]);
+  await pool.query(
+    "UPDATE coverage_rules SET observed_at=$1::timestamptz-interval '2 minutes',checked_at=$1::timestamptz-interval '2 minutes' WHERE rule IS NOT NULL",
+    [mergeAt],
+  );
+  await pool.query(
+    "UPDATE landed_changes SET record=jsonb_set(record,'{merges,0,time}',to_jsonb($2::text)) WHERE landed_oid=$1",
+    [end, mergeAt],
+  );
+  p.receipt(751, end, external, 'success', { completed_at: ago(1) });
+  expect(await work()).toMatchObject({ outcome: 'unknown' });
+  p.receipt(752, end, external, 'success', { completed_at: ago(3) });
+  expect(await work()).toMatchObject({ outcome: 'verified' });
+  const archived = await view();
+  expect(archived).toMatchObject({ delivery: { check: '752' }, withdrawals: [] });
+  const release = (
+    await pool.query("SELECT snapshot->'releases'->>0 AS digest FROM run_assertions WHERE run_id=$1", [run])
+  ).rows[0].digest;
+  await pool.query("INSERT INTO evidence_snapshots VALUES($1,'fixture-cell','{}','fixture',now(),true)", [
+    release,
+  ]);
+  await pool.query('INSERT INTO evidence_releases(digest) VALUES($1)', [release]);
+  const { withdrawSnapshot } = await import('../packages/csv-evidence/worker/release.mjs');
+  await getDatabase().transaction((tx) => withdrawSnapshot(tx, release, 'security_withdrawal'));
+  expect(await view()).toMatchObject({
+    outcome: 'verified',
+    withdrawals: [{ digest: release, withdrawal_reason: 'security_withdrawal' }],
+  });
+  await pool.query(
+    "UPDATE run_assertions SET delivery=jsonb_set(delivery,'{landed_at}',to_jsonb($2::text)) WHERE run_id=$1",
+    [run, ago(31)],
+  );
+  expect(await work()).toMatchObject({ outcome: 'verified', durability: 'retained_30d' });
+  p.state.permission = false;
+  await work();
+  expect(await view()).toMatchObject({ outcome: 'verified', durability: 'retained_30d' });
+  p.state.permission = true;
+  await pool.query("UPDATE run_assertions SET outcome='pending',delivery=null WHERE run_id=$1", [run]);
+  await pool.query(
+    "INSERT INTO run_segments SELECT tenant_id,run_id,2,2,'alternate',jsonb_set(identity,'{name}',to_jsonb('alternative'::text)),decision FROM run_segments WHERE run_id=$1 AND segment=1",
+    [run],
+  );
+  expect(await work()).toMatchObject({ outcome: 'switched' });
+});

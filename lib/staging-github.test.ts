@@ -148,3 +148,12 @@ it('reads bounded delivery history and redelivers only validated original IDs to
     vi.unstubAllEnvs();
   }
 });
+
+it('requests Actions read only when a workflow assertion is explicitly enabled', () => {
+  const defaultUrl = new URL(registration('fixture', 'https://fixture.invalid', 'Test App', false, false));
+  expect(defaultUrl.searchParams.has('actions')).toBe(false);
+  const workflow = new URL(
+    registration('fixture', 'https://fixture.invalid', 'Test App', false, false, true),
+  );
+  expect(workflow.searchParams.get('actions')).toBe('read');
+});

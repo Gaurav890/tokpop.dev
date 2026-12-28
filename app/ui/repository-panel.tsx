@@ -4,7 +4,9 @@ import Link from './native-link';
 import { AdmissionPanel } from './admission-panel';
 import { BranchHistory } from './branch-history';
 type Inventory = { id: string; name: string; importer: string; version: string | null; source: string };
+import { AssertionPanel } from './assertion-panel';
 type Data = {
+  proofEnabled: boolean;
   admissionEnabled: boolean;
   reconciliationEnabled: boolean;
   target: string;
@@ -91,6 +93,9 @@ export function RepositoryPanel({ tenant, repository }: { tenant: string; reposi
             <Link href={root + '/policies'}>Policy</Link>
             <Link href={root + '/audit'}>Audit</Link>
           </div>
+          {data.proofEnabled && (
+            <AssertionPanel endpoint={endpoint + '/assertions'} owner={data.role === 'owner'} />
+          )}
           {data.reconciliationEnabled && <BranchHistory endpoint={endpoint + '/reconciliation'} />}
           {data.admissionEnabled && (
             <AdmissionPanel endpoint={endpoint + '/admission'} owner={data.role === 'owner'} />

@@ -1,3 +1,5 @@
+import { assertionRepository } from '../lib/staging-github';
+import { snapshotAssertion } from './run-assertions';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { decisionReceipt, canonicalJson } from '../packages/decision-contracts/src/decision';
@@ -102,8 +104,8 @@ function registration(value: unknown): CreateRequest {
     reject(422, 'INVALID_SHAPE');
   return v;
 }
-export async function createRun(user: GitHubSession, device: string, key: string | null, body: unknown) {
-  return getDatabase().transaction((tx) => createRunIn(tx, user, device, key, body));
+export async function createRun(user: GitHubSession, device: string, key: string | null, body: unknown, proofConnect=assertionRepository) {
+  return getDatabase().transaction((tx) => createRunIn(tx, user, device, key, body,false,proofConnect));
 }
 export async function createRunIn(
   tx: PoolClient,
@@ -112,6 +114,7 @@ export async function createRunIn(
   key: string | null,
   body: unknown,
   localContribution = false,
+  proofConnect=assertionRepository,
 ) {
   const v = registration(body);
   if (!validKey(key)) reject(422, 'IDEMPOTENCY_KEY');
@@ -133,7 +136,7 @@ export async function createRunIn(
   );
   if (!catalog.rowCount) reject(422, 'UNSUPPORTED_MODEL');
   const { rows } = await tx.query(
-    `SELECT c.receipt,c.repository,i.installation,i.generation,r.target FROM meter_choices c
+    `SELECT c.receipt,c.repository,i.installation,i.generation,r.target,coalesce(r.enrollment_epoch,r.generation) AS repository_epoch FROM meter_choices c
       JOIN installed_repositories r USING(tenant_id,repository) JOIN app_installations i USING(tenant_id,installation,generation)
       JOIN repository_access a ON a.tenant_id=r.tenant_id AND a.repository=r.repository AND a.installation_generation=i.generation
       WHERE c.tenant_id=$1 AND c.decision=$2 AND i.state='active' AND a.user_id=$3 AND a.account_generation=$4
@@ -216,6 +219,7 @@ export async function createRunIn(
       hash,
     ],
   );
+  await snapshotAssertion(tx,run,choice,localContribution,stored.repository_epoch,proofConnect);
   await tx.query('INSERT INTO run_segments VALUES($1,$2,1,1,$3,$4,$5)', [
     v.tenant,
     run,

@@ -112,3 +112,17 @@ it('requires the selected rehearsal gates for each private admission and history
   ] as const)
     expect(check(method, path, env, fixture)).toBeNull();
 });
+
+it('keeps coverage and task proof private to the selected synthetic installation', async () => {
+  const { decisionStagingRequest } = await import('../ops/staging/server.mjs');
+  const fixture = { organization: '77', repository: '90', owner: '91' },
+    off = { TOKPOP_PREVIEW: '1' };
+  const on = { ...off, TOKPOP_COVERAGE: '1', TOKPOP_RUN_PROOF: '1' };
+  for (const path of ['/api/v2/coverage/77', '/org/77/overview', '/api/v2/repositories/77/90/assertions']) {
+    expect(decisionStagingRequest('GET', path, off, fixture)).toBeNull();
+    expect(decisionStagingRequest('GET', path, on, null)).toBeNull();
+    expect(decisionStagingRequest('GET', path, on, fixture)).toBe('fixture');
+  }
+  expect(decisionStagingRequest('POST', '/api/v2/repositories/77/91/assertions', on, fixture)).toBeNull();
+  expect(decisionStagingRequest('GET', '/api/v2/coverage/88', on, fixture)).toBeNull();
+});

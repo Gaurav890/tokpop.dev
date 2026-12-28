@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import Link from './native-link';
 type Workspace = { tenant: string; role: string; repositories: { repository: string; target: string }[] };
-export function RepositoryConnect({ status }: { status: string }) {
+export function RepositoryConnect({ status, coverage }: { status: string; coverage?: boolean }) {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]),
     [message, setMessage] = useState(status),
     [busy, setBusy] = useState(false);
@@ -32,6 +32,9 @@ export function RepositoryConnect({ status }: { status: string }) {
         {workspaces.map((w) => (
           <article key={w.tenant} className="dec-card">
             <h2>Organization {w.tenant}</h2>
+            {coverage && w.repositories.length > 0 && (
+              <Link href={'/org/' + w.tenant + '/overview'}>Organization coverage</Link>
+            )}
             {w.repositories.map((r) => (
               <p key={r.repository}>
                 <Link href={'/org/' + w.tenant + '/repositories/' + r.repository}>

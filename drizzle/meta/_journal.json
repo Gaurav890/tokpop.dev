@@ -169,6 +169,20 @@
       "when": 1798368263295,
       "tag": "0023_repository_enrollment_epochs",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798397903983,
+      "tag": "0024_landed_dependency_coverage",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798398425657,
+      "tag": "0025_trusted_run_assertions",
+      "breakpoints": true
     }
   ]
 }

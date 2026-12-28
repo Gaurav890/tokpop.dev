@@ -1,3 +1,4 @@
+import { observeProposal } from './coverage-observations';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { getDatabase } from './client';
@@ -266,7 +267,7 @@ type Proof = {
   policy: string | null;
   witnesses: string[];
   reasons: string[];
-  items: { result: string; reasons: string[] }[];
+  items: { result: string; reasons: string[]; task?: string }[];
 };
 function blocked(issue: string): Proof {
   return {
@@ -330,7 +331,11 @@ async function evaluate(
       policy: a.input.scope.policy_digest,
       witnesses: [a.witness],
       reasons: a.outcome.reasons,
-      items: a.outcome.items.map((i) => ({ result: i.result, reasons: i.reasons })),
+      items: a.outcome.items.map((i) => ({
+        result: i.result,
+        reasons: i.reasons,
+        ...(i.task && { task: i.task }),
+      })),
     });
   }
   const first = proofs[0];
@@ -479,6 +484,9 @@ export async function workAdmission(
             ? 'Verified no direct dependency change.'
             : 'Dependency change admitted.';
       check = await writeAdmission(repo, e, head, check, conclusion, summary);
+      if (s.kind === 'pull') {
+        for (const member of proof.members) await observeProposal(tx, e, member, proof.changes, proof.items);
+      }
       const digest = hash(canonicalJson([base, head, s, proof, check.id, conclusion]));
       const latest = (
         await tx.query(

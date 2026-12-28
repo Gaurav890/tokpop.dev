@@ -1,0 +1,9 @@
+# Organization coverage
+
+With the private App, preview, reconciliation and coverage gates enabled in a fixture, open **Organization coverage** from the GitHub setup page. The default interval is 28 UTC calendar days. Every table, subtotal and drilldown uses the same repository, target, date, task, client and category filters. Membership and current installation access bound the entire report.
+
+A choice is a landed addition or change to one direct package in one importer. The first-parent ledger deduplicates integrations. Removals, dependency-closure-only updates, inverses of the previous change and integrations with no direct change have separate counts. A fully inventoried direct push is an unmatched choice. An unreadable tree, missing ancestry or ambiguous merge produces a dated history gap. Known counts remain visible and affected percentages are withheld. Unknown tasks and clients stay in the denominator. The decision service identifies authenticated linked clients as a group. Client-supplied product names provide no attribution.
+
+Early selection needs a server-issued decision before the first observed proposal and exact admission of the final tuple. The rule subtotal uses the snapshot available at merge, the correct App, branch mode and canary. Administrators can inspect current rule drift and bypass visibility independently. An admitted change with missing decision timing has a separate subtotal. Its admission still counts, and the early percentage stays unavailable. PR merge times come from the provider. Direct pushes without a merge timestamp use the reconciliation observation time.
+
+The correction median measures elapsed time between a failed evaluation and the first subsequent passing evaluation of the same PR, importer and package. Owners can enter measured review minutes for a landed change and a separate sampled baseline per repository. The interface shows sample counts and leaves missing measurements empty.

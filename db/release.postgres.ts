@@ -1068,6 +1068,23 @@ it('exchanges one device challenge, replays a decision and queues only a verifie
   await expect(sendTransfer(token, transferId, secret, async () => [[], []])).rejects.toThrow(
     'PREVIEW_CHANGED',
   );
+  // Keep both span lengths intact. Only the second span's contents differ from the approved plan.
+  const changedEvents = structuredClone(events);
+  changedEvents[1][0].units.output += 1;
+  await expect(sendTransfer(token, transferId, secret, async () => changedEvents)).rejects.toMatchObject({
+    status: 409,
+    code: 'PREVIEW_CHANGED',
+  });
+  // This fixture has a fresh database. Also catch orphaned writes without a transfer link.
+  const transferEffects = async () =>
+    (await pool.query(
+      `SELECT run_id,
+              (SELECT count(*)::int FROM effort_runs WHERE tenant_id = '77') AS runs,
+              (SELECT count(*)::int FROM usage_events WHERE tenant_id = '77') AS events
+         FROM meter_transfers WHERE tenant_id = '77' AND id = $1`,
+      [transferId],
+    )).rows;
+  expect(await transferEffects()).toEqual([{ run_id: null, runs: 0, events: 0 }]);
   const sent = await sendTransfer(token, transferId, secret, async () => events);
   expect(sent.state).toBe('sent');
   expect((await pool.query('SELECT * FROM usage_events WHERE run_id=$1', [sent.run])).rowCount).toBe(2);
@@ -1076,6 +1093,7 @@ it('exchanges one device challenge, replays a decision and queues only a verifie
       throw Error('Duplicate upload');
     }),
   ).toEqual(sent);
+  expect(await transferEffects()).toEqual([{ run_id: sent.run, runs: 1, events: 2 }]);
   await transferStatus(token, transferId, secret, true);
   expect(
     (await pool.query('SELECT revoked_at FROM meter_grants WHERE run_id=$1', [sent.run])).rows[0].revoked_at,
@@ -1839,6 +1857,91 @@ it('recovers original webhook identities with isolated pagination, deduplication
   expect(sent.filter((id) => id === '102')).toHaveLength(3);
   await pool.query("UPDATE app_installations SET state='suspended'");
   await expect(repair()).rejects.toThrow('INSTALLATION_INACTIVE');
+});
+
+// Use a PostgreSQL timestamp as the origin for both clocks. Each case has its own database.
+async function startDeliveryClock() {
+  const f = await stageAdmissionFixture();
+  await f.stage();
+  await startReconciliation(f);
+  const { rows } = await pool.query<{ generation: number; checked_at: Date }>(
+    `UPDATE branch_cursors
+        SET delivery_cursor = NULL, deliveries_checked_at = date_trunc('milliseconds', clock_timestamp())
+      WHERE tenant_id = '77' AND repository = '90'
+      RETURNING generation, deliveries_checked_at AS checked_at`,
+  );
+  expect(rows).toHaveLength(1);
+  return rows[0];
+}
+
+it.each([
+  { elapsed: 899_999, scan: false },
+  { elapsed: 900_000, scan: true },
+  { elapsed: 900_001, scan: true },
+])('gates the webhook history scan at $elapsed ms without force', async ({ elapsed, scan }) => {
+  const { recoverDeliveries } = await import('./delivery-recovery');
+  const { checked_at } = await startDeliveryClock();
+  const api = {
+    list: vi.fn(async () => ({ rows: [], next: null })),
+    redeliver: vi.fn(async () => undefined),
+  };
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(checked_at.getTime() + elapsed);
+  try {
+    const result = await recoverDeliveries('77', '90', async () => api);
+    expect(result).toEqual(scan ? { state: 'scanned', requested: 0 } : { state: 'idle' });
+    expect(api.list).toHaveBeenCalledTimes(scan ? 1 : 0);
+    expect(api.redeliver).not.toHaveBeenCalled();
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+it.each([
+  { elapsed: 899_999, prior: 1, requests: 0 },
+  { elapsed: 900_000, prior: 1, requests: 1 },
+  { elapsed: 900_001, prior: 1, requests: 1 },
+  { elapsed: 3_600_000, prior: 3, requests: 0 },
+])('gates webhook redelivery at $elapsed ms after $prior attempts', async ({ elapsed, prior, requests }) => {
+  const { recoverDeliveries } = await import('./delivery-recovery');
+  const { generation, checked_at } = await startDeliveryClock();
+  const guid = randomUUID();
+  await pool.query(
+    `INSERT INTO delivery_repairs
+       (tenant_id, repository, generation, delivery, provider_id, attempts, requested_at)
+     VALUES ('77', '90', $1, $2, '101', $3, $4)`,
+    [generation, guid, prior, checked_at],
+  );
+  const delivery = {
+    id: 101,
+    guid,
+    repository_id: 90,
+    installation_id: 42,
+    event: 'push',
+    delivered_at: checked_at.toISOString(),
+  };
+  const sent: string[] = [];
+  const api = {
+    list: vi.fn(async () => ({ rows: [delivery], next: null })),
+    async redeliver(id: string) {
+      sent.push(id);
+    },
+  };
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(checked_at.getTime() + elapsed);
+  try {
+    // Force bypasses the scan cooldown only. Every case must reach the provider list.
+    const result = await recoverDeliveries('77', '90', async () => api, true);
+    expect(api.list).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ state: 'scanned', requested: requests });
+    expect(sent).toEqual(requests ? ['101'] : []);
+    const { rows } = await pool.query(
+      `SELECT attempts FROM delivery_repairs
+        WHERE tenant_id = '77' AND repository = '90' AND generation = $1 AND delivery = $2`,
+      [generation, guid],
+    );
+    expect(rows).toEqual([{ attempts: prior + requests }]);
+  } finally {
+    clock.mockRestore();
+  }
 });
 
 it('reconstructs a checked queue chain as one landing and keeps deferred destroy events terminal', async () => {

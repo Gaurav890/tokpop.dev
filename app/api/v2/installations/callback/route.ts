@@ -23,9 +23,9 @@ export async function GET(req: Request) {
       reject(403, 'INSTALLATION_UNVERIFIED');
     }
     const installed = await finishInstall(user, state, q.get('installation_id') ?? '', q.get('code') ?? '');
-    return browser
-      ? redirect('/org/' + state.split('.')[0] + '/repositories/' + installed.repository)
-      : reply(installed);
+    if (!browser) return reply(installed);
+    if (process.env.TOKPOP_PREVIEW !== '1') return redirect('/integrations/github');
+    return redirect('/org/' + state.split('.')[0] + '/repositories/' + installed.repository);
   } catch (e) {
     return browser && process.env.TOKPOP_GITHUB_APP === '1'
       ? redirect('/integrations/github?status=retry')

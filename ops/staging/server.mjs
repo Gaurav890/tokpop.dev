@@ -106,6 +106,13 @@ export function decisionStagingRequest(method, path, env, fixture) {
     return 'fixture';
   if (env.TOKPOP_PREVIEW !== '1') return null;
   const repo = '/api/v2/repositories/' + fixture.organization + '/' + fixture.repository;
+  const workspace = '/org/' + fixture.organization + '/repositories/' + fixture.repository;
+  const policySections = ['reviews', 'audit', 'policies'];
+  if (method === 'GET' || method === 'HEAD') {
+    if (path === workspace) return 'fixture';
+    if (env.TOKPOP_POLICY === '1' && policySections.some((section) => path === workspace + '/' + section))
+      return 'fixture';
+  }
   if (
     env.TOKPOP_COVERAGE === '1' &&
     ((path === '/api/v2/coverage/' + fixture.organization && ['GET', 'POST'].includes(method)) ||
@@ -120,7 +127,7 @@ export function decisionStagingRequest(method, path, env, fixture) {
   if (path === repo && ['GET', 'POST'].includes(method)) return 'fixture';
   if (
     env.TOKPOP_POLICY === '1' &&
-    ((method === 'GET' && ['reviews', 'audit', 'policies'].some((s) => path === repo + '/' + s)) ||
+    ((method === 'GET' && policySections.some((s) => path === repo + '/' + s)) ||
       (method === 'POST' &&
         (path === repo + '/reviews' ||
           ['draft', 'simulate', 'publish'].some(

@@ -1,5 +1,10 @@
-import { expect, it } from 'vitest';
-import { installationRequest, requireStaging, stagingRead } from '../ops/staging/server.mjs';
+import { expect, it, vi } from 'vitest';
+import {
+  decisionStagingRequest,
+  installationRequest,
+  requireStaging,
+  stagingRead,
+} from '../ops/staging/server.mjs';
 it('exposes the synthetic read surfaces only on the named staging environment and database', () => {
   const env = {
     RAILWAY_ENVIRONMENT_NAME: 'staging',
@@ -94,6 +99,77 @@ it('allows public comparisons separately and confines private rehearsal actions 
     '/api/v1/metrics/batches',
   ])
     expect(check('POST', route, env, fixture)).toBeNull();
+});
+
+it('serves the workspace returned by a successful installation callback for the selected repository', async () => {
+  const auth = await import('./auth');
+  const installations = await import('../db/github-installations');
+  const { GET } = await import('../app/api/v2/installations/callback/route');
+  const fixture = { organization: '77', repository: '90', owner: '17' };
+  const env = { TOKPOP_PREVIEW: '1' };
+  vi.stubEnv('TOKPOP_GITHUB_APP', '1');
+  vi.stubEnv('TOKPOP_PREVIEW', '1');
+  try {
+    vi.spyOn(auth, 'currentGitHubUser').mockResolvedValue({
+      userId: 'github:17',
+      login: 'owner',
+      name: 'Owner',
+      avatarUrl: '',
+      exp: Date.now() / 1000 + 600,
+    });
+    vi.spyOn(installations, 'finishInstall').mockResolvedValue({
+      repository: fixture.repository,
+      generation: 1,
+    });
+    const callback = new Request(
+      'https://fixture.invalid/api/v2/installations/callback?state=77.example&installation_id=8&code=example',
+      { headers: { accept: 'text/html' } },
+    );
+    const response = await GET(callback);
+    expect(response.status).toBe(303);
+    const workspace = response.headers.get('location');
+    expect(workspace).toBe('/org/77/repositories/90');
+    for (const method of ['GET', 'HEAD']) {
+      expect(decisionStagingRequest(method, workspace, env, fixture)).toBe('fixture');
+    }
+    expect(decisionStagingRequest('GET', workspace, {}, fixture)).toBeNull();
+    expect(decisionStagingRequest('GET', workspace, env, null)).toBeNull();
+    expect(decisionStagingRequest('POST', workspace, env, fixture)).toBeNull();
+
+    vi.stubEnv('TOKPOP_PREVIEW', '0');
+    const fallback = await GET(callback);
+    expect(fallback.status).toBe(303);
+    expect(fallback.headers.get('location')).toBe('/integrations/github');
+    expect(decisionStagingRequest('GET', fallback.headers.get('location'), {}, fixture)).toBe('fixture');
+  } finally {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  }
+});
+
+it('confines policy navigation to the selected repository and enabled policy feature', () => {
+  const fixture = { organization: '77', repository: '90', owner: '17' };
+  const preview = { TOKPOP_PREVIEW: '1' };
+  const policy = { ...preview, TOKPOP_POLICY: '1' };
+  const root = '/org/77/repositories/90';
+  for (const section of ['policies', 'reviews', 'audit']) {
+    const page = root + '/' + section;
+    expect(decisionStagingRequest('GET', page, policy, fixture)).toBe('fixture');
+    expect(decisionStagingRequest('HEAD', page, policy, fixture)).toBe('fixture');
+    expect(decisionStagingRequest('GET', page, preview, fixture)).toBeNull();
+    expect(decisionStagingRequest('GET', page, { TOKPOP_POLICY: '1' }, fixture)).toBeNull();
+    expect(decisionStagingRequest('GET', page, policy, null)).toBeNull();
+    expect(decisionStagingRequest('POST', page, policy, fixture)).toBeNull();
+  }
+  for (const page of [
+    '/org/78/repositories/90',
+    '/org/77/repositories/91/policies',
+    root + '/policies/extra',
+    root + '/admission',
+    '/org/77/policies',
+  ]) {
+    expect(decisionStagingRequest('GET', page, policy, fixture)).toBeNull();
+  }
 });
 
 it('requires the selected rehearsal gates for each private admission and history endpoint', async () => {

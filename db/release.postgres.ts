@@ -1151,6 +1151,7 @@ async function enrollPreview() {
     TOKPOP_APP_ID: '8',
     TOKPOP_APP_ORIGIN: 'https://fixture.invalid',
     TOKPOP_APP_SLUG: 'fixture',
+    TOKPOP_APP_CLIENT_ID: 'fixture-client',
   }))
     vi.stubEnv(key, value);
   await createOrganization(members[0], '77');
@@ -1170,6 +1171,41 @@ async function enrollPreview() {
     );
   return members;
 }
+it('renews an expired repository grant through a one-use GitHub user authorization for the same active enrollment', async () => {
+  const { startInstall, finishInstall } = await import('./github-installations');
+  const [owner] = await enrollPreview();
+  await pool.query("UPDATE users SET github_id='101' WHERE id=$1", [owner.userId]);
+  await pool.query("UPDATE repository_access SET expires_at=now() WHERE user_id=$1", [owner.userId]);
+  const begin = async () => new URL(await startInstall(owner, '77', '90', 'staging'));
+  const url = await begin();
+  expect(url.origin + url.pathname).toBe('https://github.com/login/oauth/authorize');
+  expect(url.searchParams.get('client_id')).toBe('fixture-client');
+  expect(url.searchParams.get('redirect_uri')).toBe('https://fixture.invalid/api/v2/installations/callback');
+  const verified = vi.fn(async () => ({
+    owner: '77', app: '8', installation: '42', repository: '90', githubUser: '101',
+  }));
+  const state = url.searchParams.get('state')!;
+  await expect(finishInstall(owner, state, '43', 'other-install', verified)).rejects.toThrow('INVALID_CALLBACK');
+  await expect(finishInstall(owner, state, '', 'other-user', async () => ({
+    owner: '77', app: '8', installation: '42', repository: '90', githubUser: '102',
+  }))).rejects.toThrow('INSTALLATION_UNVERIFIED');
+  expect((await pool.query(
+    "SELECT 1 FROM repository_access WHERE user_id=$1 AND expires_at>now()", [owner.userId],
+  )).rowCount).toBe(0);
+  const retry = (await begin()).searchParams.get('state')!;
+  await expect(finishInstall(owner, retry, '', 'renewal-code', verified)).resolves.toMatchObject({
+    repository: '90', generation: 1,
+  });
+  expect(verified).toHaveBeenCalledWith('renewal-code', '42', '90');
+  expect((await pool.query(
+    "SELECT repository FROM repository_access WHERE user_id=$1 AND expires_at>now()", [owner.userId],
+  )).rows).toEqual([{ repository: '90' }]);
+  await expect(finishInstall(owner, retry, '', 'renewal-code', verified)).rejects.toThrow('INVALID_CALLBACK');
+  const pending = (await begin()).searchParams.get('state')!;
+  await pool.query("UPDATE app_installations SET state='suspended' WHERE installation='42'");
+  await expect(finishInstall(owner, pending, '', 'later-code', verified)).rejects.toThrow('INSTALLATION_CHANGED');
+  expect(verified).toHaveBeenCalledTimes(1);
+});
 async function queuePreview() {
   const id = randomUUID();
   await pool.query(

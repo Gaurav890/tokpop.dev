@@ -6,7 +6,7 @@
   "exports": { ".": "./src/index.ts" },
   "dependencies": {
     "@tokpop/decision-contracts": "workspace:*",
-    "js-yaml": "4.3.2",
+    "js-yaml": "4.3.3",
     "picomatch": "4.0.7",
     "semver": "7.8.6"
   }

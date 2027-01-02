@@ -6,6 +6,19 @@ import { appSettings, providerId, verifyInstallation } from '../lib/staging-gith
 import { reject } from '../lib/staged-api';
 import { installationFixture } from '../lib/staging-fixture.mjs';
 import type { PoolClient } from 'pg';
+
+const installState = /^([1-9]\d{0,15})\.[A-Za-z0-9_-]{43}(?:\.([1-9]\d{0,15})\.([1-9]\d{0,9}))?$/;
+
+async function activeEnrollment(tx: PoolClient, tenant: string, repository: string, app: string) {
+  const { rows } = await tx.query<{ installation: string; epoch: number }>(
+    `SELECT i.installation, coalesce(r.enrollment_epoch, r.generation) AS epoch
+     FROM installed_repositories r JOIN app_installations i USING (tenant_id, installation, generation)
+     WHERE r.tenant_id=$1 AND r.repository=$2 AND i.app=$3 AND i.state='active'`,
+    [tenant, repository, app],
+  );
+  return rows[0];
+}
+
 async function owner(tx: PoolClient, tenant: string, user: GitHubSession) {
   if (!freshSession(user)) reject(401, 'REAUTHENTICATE');
   await context(tx, tenant);
@@ -31,13 +44,24 @@ export async function startInstall(user: GitHubSession, tenant: string, reposito
     target.includes('..')
   )
     reject(422, 'INVALID_TARGET');
-  const url = new URL('https://github.com/apps/' + appSettings().slug + '/installations/new');
-  const state = tenant + '.' + randomToken();
-  await getDatabase().transaction(async (tx) => {
+  const { appId, origin, slug } = appSettings();
+  return getDatabase().transaction(async (tx) => {
     await owner(tx, tenant, user);
     await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1,18))', [
       JSON.stringify([tenant, user.userId, repository]),
     ]);
+    const enrolled = await activeEnrollment(tx, tenant, repository, appId);
+    let state = tenant + '.' + randomToken();
+    let url = new URL('https://github.com/apps/' + slug + '/installations/new');
+    if (enrolled) {
+      // GitHub redirects existing installs to settings. User authorization returns a code and state.
+      const clientId = process.env.TOKPOP_APP_CLIENT_ID;
+      if (!clientId) reject(503, 'APP_CONFIGURATION');
+      url = new URL('https://github.com/login/oauth/authorize');
+      url.searchParams.set('client_id', clientId);
+      url.searchParams.set('redirect_uri', origin + '/api/v2/installations/callback');
+      state += '.' + enrolled.installation + '.' + enrolled.epoch;
+    }
     await tx.query(
       'DELETE FROM install_states WHERE tenant_id=$1 AND user_id=$2 AND account_generation=$3 AND repository=$4',
       [tenant, user.userId, user.generation, repository],
@@ -47,22 +71,24 @@ export async function startInstall(user: GitHubSession, tenant: string, reposito
       VALUES($1,$2,$3,$4,$5,$6,now()+interval '10 minutes')`,
       [tenant, await sha256(state), user.userId, user.generation, repository, target],
     );
+    url.searchParams.set('state', state);
+    return url.href;
   });
-  url.searchParams.set('state', state);
-  return url.href;
 }
 export async function finishInstall(
   user: GitHubSession,
   state: string,
-  installation: string,
+  callbackInstallation: string,
   code: string,
   verify = verifyInstallation,
 ) {
-  if (!/^[1-9]\d{0,15}\.[A-Za-z0-9_-]{43}$/.test(state) || !code || code.length > 512)
+  const match = installState.exec(state);
+  if (!match || !code || code.length > 512) reject(403, 'INVALID_CALLBACK');
+  const [, tenant, expectedInstallation, expectedEpoch] = match;
+  if (expectedInstallation && callbackInstallation && callbackInstallation !== expectedInstallation)
     reject(403, 'INVALID_CALLBACK');
-  providerId(installation);
-  const tenant = state.split('.')[0],
-    { appId } = appSettings();
+  const installation = providerId(expectedInstallation ?? callbackInstallation);
+  const { appId } = appSettings();
   // Consume state before contacting the provider. A failed verification requires a fresh attempt.
   const pending = await getDatabase().transaction(async (tx) => {
     await owner(tx, tenant, user);
@@ -79,6 +105,11 @@ export async function finishInstall(
   return getDatabase().transaction(async (tx) => {
     const github = await owner(tx, tenant, user);
     await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1,15))', [installation]);
+    if (expectedInstallation) {
+      const current = await activeEnrollment(tx, tenant, pending.repository, appId);
+      if (current?.installation !== expectedInstallation || String(current.epoch) !== expectedEpoch)
+        reject(409, 'INSTALLATION_CHANGED');
+    }
     const proof = await verify(code, installation, pending.repository);
     if (
       proof.app !== appId ||
@@ -130,8 +161,9 @@ export async function finishInstall(
 }
 
 export async function abandonInstall(user: GitHubSession, state: string) {
-  if (!/^[1-9]\d{0,15}\.[A-Za-z0-9_-]{43}$/.test(state)) return;
-  const tenant = state.split('.')[0];
+  const match = installState.exec(state);
+  if (!match) return;
+  const [, tenant] = match;
   await getDatabase().transaction(async (tx) => {
     await owner(tx, tenant, user);
     await tx.query(
